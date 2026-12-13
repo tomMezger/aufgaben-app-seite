@@ -1,0 +1,1699 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131816">
+<title>Aufgaben</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aufgaben">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<link rel="apple-touch-icon" sizes="180x180" href="symbole/symbol-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="symbole/symbol-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="symbole/symbol-192.png">
+<style>
+:root{
+  --bg:#131816; --surface:#1a201d; --surface2:#212925; --fg:#e7ece9; --mut:#9aa7a0; --line:#2c3531;
+  --accent:#6cc3a6; --accent-soft:#1f3129; --ok:#74c995; --warn:#e0b450; --warn-soft:#3a3120;
+  --new:#60a5fa; --new-soft:#1a2a44; --later:#fbbf24; --later-soft:#3a2d12; --star:#f87171; --star-soft:#3b1d1d;
+  --chip:#242b28; --f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f);font-size:16px;line-height:1.4}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:720px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-left,0px)) 24px max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.kopf{display:flex;align-items:center;gap:10px}
+.kopf h1{font-size:26px;margin:0;flex:1;letter-spacing:-.01em}
+.status{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.status .punkt{width:9px;height:9px;border-radius:50%;background:var(--ok);flex-shrink:0}
+.status .punkt.arbeitet{background:var(--later);animation:puls 1.2s infinite}
+.status .punkt.fehler{background:var(--star)}
+.status .punkt.offline{background:var(--mut)}
+@keyframes puls{50%{opacity:.35}}
+.knopf{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.knopf.haupt{background:var(--accent);border-color:var(--accent);color:#0c1a14}
+.knopf.klein{min-height:38px;padding:7px 11px;font-size:14px;font-weight:500;border-radius:10px}
+.knopf:disabled{opacity:.5}
+.knopf.aktiv{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.karte{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.diktat textarea{width:100%;min-height:96px;max-height:50vh;resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font-size:16px;line-height:1.45}
+.diktat textarea:focus,.feld:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+.zeile{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.zeile.ende{justify-content:flex-end}
+.mut{color:var(--mut)}
+.klein-text{font-size:13px}
+.hinweis-box{background:var(--warn-soft);border:1px solid #5a4a22;border-radius:12px;padding:10px 12px;font-size:14px;display:flex;flex-direction:column;gap:8px}
+.hinweis-box.info{background:var(--new-soft);border-color:#29436e}
+.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;border:1px solid var(--line);background:var(--surface);color:var(--mut);border-radius:99px;padding:7px 13px;font-size:14px;font-weight:500;min-height:36px;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.chip .zahl{font-variant-numeric:tabular-nums;opacity:.8;margin-left:3px}
+.chip.c-neu.hat{border-color:var(--new);color:var(--new)}
+.chip.c-frage.hat{border-color:var(--later);color:var(--later)}
+.chip.c-laden.hat{border-color:#8a7a5a}
+.block{display:flex;flex-direction:column;gap:8px}
+.block-kopf{display:flex;align-items:baseline;gap:8px;margin:6px 2px 0}
+.block-kopf h2{font-size:17px;margin:0}
+.block-kopf .zahl{color:var(--mut);font-size:13px}
+.block.leer .liste{min-height:44px;border:1px dashed var(--line);border-radius:12px}
+.liste{display:flex;flex-direction:column;gap:8px}
+.aufgabe{background:var(--surface);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;position:relative;touch-action:pan-y}
+.aufgabe.fett .titel{font-weight:650}
+.aufgabe.gesperrt{border-color:#3d4a44}
+.aufgabe.wartet{border-style:dashed}
+.a-haupt{display:flex;align-items:flex-start;gap:4px;padding:4px 4px 4px 2px}
+.haken{flex-shrink:0;width:48px;height:48px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;padding:0}
+.haken span{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);display:block;transition:background .15s}
+.haken:active span{background:var(--accent-soft)}
+.aufgabe.erledigt .haken span{background:var(--accent);border-color:var(--accent)}
+.a-text{flex:1;min-width:0;padding:11px 0 9px;cursor:pointer}
+.titel{font-size:16px;word-wrap:break-word}
+.aufgabe.erledigt .titel{text-decoration:line-through;color:var(--mut)}
+.meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;align-items:center}
+.tag{font-size:12px;border-radius:99px;padding:2px 8px;background:var(--chip);color:var(--fg);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tag.frist{background:transparent;color:var(--mut);padding-left:0}
+.tag.frist.dran{color:var(--later);font-weight:600}
+.tag.geplant{background:transparent;color:var(--accent);font-weight:700;padding-left:0}
+.block-info{margin:-4px 2px 0}
+.tag.neu{background:var(--new);color:#0b1626;font-weight:600}
+.tag.laden{background:#3b3427;color:#d9c79f}
+.tag.frage{background:var(--later-soft);color:var(--later);font-weight:600}
+.tag.schloss{background:#2b3530}
+.tag.wartet{background:transparent;color:var(--later);border:1px dashed var(--later)}
+.grund{font-size:13px;color:var(--accent);margin-top:4px}
+.griff{flex-shrink:0;width:44px;min-height:48px;border:0;background:transparent;color:var(--mut);font-size:20px;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
+.details{border-top:1px solid var(--line);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px}
+.details .abschnitt{display:flex;flex-direction:column;gap:6px}
+.details .abschnitt>.mut{font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.feld{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font-size:16px;min-height:44px}
+textarea.feld{min-height:70px;resize:vertical}
+.frage-box{margin:0 12px 10px;background:var(--later-soft);border:1px solid #5a4716;border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;font-size:14px}
+.frage-box b{color:var(--later)}
+.kommentar-wartet{margin:0 12px 10px;font-size:13px;color:var(--later);border-left:3px solid var(--later);padding-left:8px}
+.links a{color:var(--new);word-break:break-all;font-size:14px}
+.links{display:flex;flex-direction:column;gap:4px}
+.artikel-liste{margin:0 12px 10px;display:flex;flex-direction:column;gap:2px}
+.artikel{display:flex;align-items:center;gap:2px;min-height:44px}
+.artikel .haken{width:44px;height:44px}
+.artikel .haken span{width:22px;height:22px;border-radius:6px}
+.artikel.gekauft .titel{text-decoration:line-through;color:var(--mut)}
+.shop-kopf{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 2px 6px}
+.platzhalter{border:2px dashed var(--accent);border-radius:14px;background:var(--accent-soft)}
+.aufgabe.zieht{position:fixed;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.55);pointer-events:none;opacity:.96}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;border:0;background:var(--accent);color:#0c1a14;font-size:34px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.5);z-index:20}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(19,24,22,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:30}
+.tabs button{flex:1;border:0;background:transparent;color:var(--mut);padding:9px 4px 10px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px}
+.tabs button .ico{font-size:21px;line-height:1}
+.tabs button[aria-selected="true"]{color:var(--accent)}
+.tabs .badge{background:var(--later);color:#1b1200;border-radius:99px;font-size:10px;padding:0 5px;margin-left:2px;font-weight:700}
+.blatt-hg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.blatt{background:var(--surface);border-radius:18px 18px 0 0;width:100%;max-width:720px;max-height:92vh;max-height:calc(100% - env(safe-area-inset-top,0px) - 16px);overflow:auto;padding:16px 14px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line)}
+.blatt h3{margin:0;font-size:18px}
+.kalender{display:flex;flex-direction:column;gap:8px}
+.kal-kopf{display:flex;align-items:center;justify-content:space-between}
+.kal-kopf b{font-size:16px}
+.kal-gitter{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.kal-gitter .wt{font-size:12px;color:var(--mut);text-align:center;padding:4px 0}
+.kal-gitter button{border:1px solid transparent;background:var(--surface2);border-radius:10px;min-height:44px;font-size:16px;font-variant-numeric:tabular-nums}
+.kal-gitter button.heute{border-color:var(--accent);color:var(--accent);font-weight:700}
+.kal-gitter button.gewaehlt{background:var(--accent);color:#0c1a14;font-weight:700}
+.kal-gitter button.vorbei{color:var(--mut);opacity:.6}
+.toast{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:88px;bottom:calc(80px + env(safe-area-inset-bottom,0px));justify-content:space-between;background:#e7ece9;color:#131816;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;z-index:70;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:15px}
+.toast button{border:0;background:transparent;color:#1f6b58;font-weight:700;min-height:40px;padding:0 6px}
+.leer-hinweis{color:var(--mut);text-align:center;padding:18px 8px;font-size:14px}
+.erledigt-zeile{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.erledigt-zeile:last-child{border-bottom:0}
+.erledigt-zeile .t{flex:1;min-width:0}
+.einstellung{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.einstellung:last-child{border-bottom:0}
+.einstellung input{width:150px}
+.ort-wahl{display:flex;gap:6px;flex-wrap:wrap}
+.versteckt{display:none!important}
+a.knopf{text-decoration:none;color:inherit}
+.offline-balken{background:var(--warn-soft);color:var(--warn);font-size:13px;border-radius:10px;padding:7px 10px}
+html,body{max-width:100%;overflow-x:hidden}
+.wrap,.wrap>*{min-width:0;max-width:100%}
+.chips{width:100%}
+.stapel{display:flex;flex-direction:column;gap:12px;min-width:0}
+
+/* Tippflächen mindestens 44 px (Prüfung Antigravity 12.12.2026) */
+.knopf.klein { min-height: 44px; min-width: 44px; }
+.chip { min-height: 44px; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; margin-right: 10px; }
+
+.titel{font-weight:600}
+.titel .mehr{color:var(--mut);font-weight:400;font-size:13px}
+.volltext{font-size:14px;color:var(--mut);margin-top:6px;line-height:1.45;word-wrap:break-word;overflow-wrap:anywhere}
+.volltext a{color:var(--accent)}
+
+/* Prio (rot) und Knöpfe direkt auf der Karte */
+.aufgabe.prio{border-color:var(--star);box-shadow:0 0 0 1px var(--star) inset;background:linear-gradient(0deg,var(--surface),var(--surface)) padding-box}
+.karten-knoepfe{display:flex;flex-direction:column;flex-shrink:0}
+.mini{width:38px;height:36px;border:0;background:transparent;font-size:17px;opacity:.35;filter:grayscale(1);padding:0;display:flex;align-items:center;justify-content:center}
+.mini.an{opacity:1;filter:none}
+.chip.c-prio.hat{border-color:var(--star);color:var(--star)}
+.schrift-wert{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+/* Schriftgrösse der Liste (--s, nur auf diesem Gerät) */
+:root{--s:1}
+.titel{font-size:calc(16px * var(--s))}
+.tag{font-size:calc(12px * var(--s))}
+.grund{font-size:calc(13px * var(--s))}
+.volltext{font-size:calc(14px * var(--s))}
+.a-text{padding:calc(11px * var(--s)) 0 calc(9px * var(--s))}
+.kompakt .liste,.kompakt .block{gap:5px}
+.kompakt .meta{margin-top:3px;gap:4px}
+.kompakt .haken{height:calc(48px * var(--s))}
+
+/* Überschrift über die ganze Breite; Schloss und Griff klein rechts in der Zeile mit Datum/Ort */
+.aktionen{margin-left:auto;display:flex;align-items:center;gap:0}
+.aktionen .griff{width:40px;min-height:34px;font-size:18px}
+.aktionen .mini{width:34px;height:34px;font-size:15px}
+.a-haupt{padding-right:6px}
+.knopf.prio-knopf{border-color:var(--star);color:var(--star)}
+/* eigene Seite: Hinweis ohne Schlüssel, Banner «Zum Home-Bildschirm» */
+.zugang{max-width:520px;margin:0 auto;padding:calc(40px + env(safe-area-inset-top,0px)) 20px 40px;display:flex;flex-direction:column;gap:16px;text-align:center;align-items:center}
+.zugang img{width:96px;height:96px;border-radius:22px}
+.zugang h1{font-size:26px;margin:0}
+.zugang .feld{width:100%}
+.zugang details{width:100%;text-align:left}
+.zugang summary{color:var(--mut);cursor:pointer;min-height:40px;display:flex;align-items:center;justify-content:center}
+.ios-tipp{background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:10px;align-items:center}
+.ios-tipp span{flex:1}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="kopf-liste" class="stapel">
+    <div class="kopf">
+      <h1>Aufgaben</h1>
+      <button id="akt-knopf" class="knopf haupt">Aktualisieren</button>
+    </div>
+    <div id="status" class="status" aria-live="polite"></div>
+    <a id="briefing" class="knopf klein versteckt" target="_blank" rel="noopener noreferrer">💬 Briefing besprechen →</a>
+    <div class="karte diktat">
+      <textarea id="diktat" placeholder="Was gibt's Neues? Diktieren oder tippen: erledigt, neue Aufgaben, Änderungen …" aria-label="Nachricht an Claude"></textarea>
+      <div class="zeile" style="margin-top:8px;justify-content:space-between">
+        <label class="klein-text mut" style="display:flex;gap:6px;align-items:center;min-height:40px"><input type="checkbox" id="mit-akt" style="width:20px;height:20px"> gleich aktualisieren</label>
+        <button id="diktat-senden" class="knopf haupt klein">An Claude senden</button>
+      </div>
+      <div class="mut klein-text">Entwurf bleibt gespeichert, auch ohne Empfang.</div>
+    </div>
+  </div>
+  <div id="dyn" class="stapel"></div>
+</div>
+<button id="fab" class="fab" aria-label="Neue Aufgabe">+</button>
+<div id="toast" class="toast versteckt" role="status" aria-live="polite"></div>
+<nav class="tabs" role="tablist">
+  <button data-tab="liste" role="tab"><span class="ico">☑︎</span>Liste</button>
+  <button data-tab="einkauf" role="tab"><span class="ico">🛒</span><span>Einkauf<span id="badge-einkauf" class="badge versteckt"></span></span></button>
+  <button data-tab="erledigt" role="tab"><span class="ico">✓</span>Erledigt</button>
+  <button data-tab="mehr" role="tab"><span class="ico">⚙︎</span>Mehr</button>
+</nav>
+<script>
+/*
+ * Kern der Aufgaben-App: gemeinsame Logik für die Handy-App (Browser) und die Zentrale (Node).
+ * Reine Funktionen auf dem Aufgaben-Modell, keine Ein-/Ausgabe.
+ *
+ * Modell = { aufgaben: [Aufgabe], artikel: [Artikel], einstellungen: {...} }
+ * Aufgabe = { id, offen, text, frist, rest:[], datum, datumQuelle, block, rang, ort:[], kat, schloss, wdh,
+ *             seit, labels:[], frage, grund, hinweis, neu, typ, erledigtAm, abschnitt, links:[{titel,url}], app }
+ * Artikel  = { id, liste: 'einkauf'|'bestellung', text, shop }
+ *
+ * Ereignisse (aus der App) sind idempotent: zweimal anwenden ergibt dasselbe wie einmal.
+ */
+(function (wurzel, fabrik) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrik();
+  else wurzel.Kern = fabrik();
+}(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var BLOECKE = ['heute', 'naechstes', 'danach', 'spaeter'];
+  var BLOCK_NAMEN = { heute: 'Heute fällig', naechstes: 'Als Nächstes', danach: 'Danach', spaeter: 'Später oder bei Gelegenheit' };
+  var ORTE = ['zuhause', 'arbeit', 'fitness'];
+  var ORT_NAMEN = { zuhause: 'Zu Hause', arbeit: 'Arbeit', fitness: 'Fitnessstudio' };
+  var MECHANISCH = ['haken', 'unhaken', 'datum', 'schloss', 'prio', 'verschieben', 'neu', 'unterlage', 'unterlage_weg', 'wdh',
+    'artikel_neu', 'artikel_haken', 'einstellung', 'text'];
+  var KI_TYPEN = ['kommentar', 'diktat'];
+  var STANDARD_EINSTELLUNGEN = { ladenhueterTage: 30, besuchEnde: '' };
+
+  // ---------- Datum ----------
+  function iso(d) {
+    return d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate());
+  }
+  function zwei(n) { return (n < 10 ? '0' : '') + n; }
+  function ausIso(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0) : null;
+  }
+  function plusTage(s, n) { var d = ausIso(s); d.setDate(d.getDate() + n); return iso(d); }
+  function plusMonate(s, n) {
+    var d = ausIso(s); var tag = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + n);
+    var letzter = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(tag, letzter));
+    return iso(d);
+  }
+  function tageZwischen(a, b) { // b - a in Tagen
+    var x = ausIso(a), y = ausIso(b);
+    if (!x || !y) return 0;
+    return Math.round((y - x) / 86400000);
+  }
+  function chDatum(s) { var d = ausIso(s); return d ? zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() : ''; }
+  function kurzDatum(s) { var d = ausIso(s); return d ? zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' : ''; }
+  // alle Daten TT.MM.JJJJ (oder TT.MM.) aus einem Text, als ISO
+  function datenAusText(text, heute) {
+    var aus = [], re = /(\d{1,2})\.(\d{1,2})\.(\d{4})?/g, m;
+    var jahr = (heute || iso(new Date())).slice(0, 4);
+    while ((m = re.exec(text || ''))) {
+      var t = +m[1], mo = +m[2], j = m[3] ? +m[3] : +jahr;
+      if (t < 1 || t > 31 || mo < 1 || mo > 12) continue;
+      aus.push(j + '-' + zwei(mo) + '-' + zwei(t));
+    }
+    return aus;
+  }
+  function naechsterMontag(heute) {
+    var d = ausIso(heute); var tag = d.getDay(); // 0 So
+    var plus = ((8 - tag) % 7) || 7;
+    return plusTage(heute, plus);
+  }
+
+  // ---------- Wiederholung ----------
+  // Codes: t1 täglich, w1 wöchentlich, m1 monatlich, j1 jährlich, t3 alle 3 Tage, w2, m6 …; Vorsilbe n: = nach Erledigt (n:m6)
+  function wdhLesen(code) {
+    var m = /^(n:)?([twmj])([1-9]\d{0,2})$/.exec(code || '');
+    if (!m) return null;
+    return { nachErledigt: !!m[1], einheit: m[2], anzahl: +m[3] };
+  }
+  function wdhText(code) {
+    var w = wdhLesen(code); if (!w) return '';
+    var namen = { t: ['Tag', 'Tage'], w: ['Woche', 'Wochen'], m: ['Monat', 'Monate'], j: ['Jahr', 'Jahre'] };
+    var einzel = { t: 'täglich', w: 'wöchentlich', m: 'monatlich', j: 'jährlich' };
+    if (w.nachErledigt) return w.anzahl + ' ' + namen[w.einheit][w.anzahl === 1 ? 0 : 1] + ' nach Erledigt';
+    if (w.anzahl === 1) return einzel[w.einheit];
+    return 'alle ' + w.anzahl + ' ' + namen[w.einheit][1];
+  }
+  function wdhSchritt(datum, w) {
+    if (w.einheit === 't') return plusTage(datum, w.anzahl);
+    if (w.einheit === 'w') return plusTage(datum, 7 * w.anzahl);
+    if (w.einheit === 'm') return plusMonate(datum, w.anzahl);
+    return plusMonate(datum, 12 * w.anzahl);
+  }
+  function naechstesDatum(code, datum, heute) {
+    var w = wdhLesen(code); if (!w) return null;
+    if (w.nachErledigt || !datum) return wdhSchritt(heute, w);
+    var n = wdhSchritt(datum, w), schutz = 0;
+    while (n <= heute && schutz++ < 1000) n = wdhSchritt(n, w);
+    return n;
+  }
+
+  // ---------- Hilfen ----------
+  function neueId() {
+    var z = 'abcdefghijkmnpqrstuvwxyz23456789', s = '';
+    for (var i = 0; i < 7; i++) s += z.charAt(Math.floor(Math.random() * z.length));
+    return s;
+  }
+  function finde(modell, id) {
+    for (var i = 0; i < modell.aufgaben.length; i++) if (modell.aufgaben[i].id === id) return modell.aufgaben[i];
+    return null;
+  }
+  function findeArtikel(modell, id) {
+    for (var i = 0; i < modell.artikel.length; i++) if (modell.artikel[i].id === id) return modell.artikel[i];
+    return null;
+  }
+  // Text für eine Markdown-Zeile säubern: keine Zeilenumbrüche, keine Kommentar-Zeichen, kein Trennpunkt
+  function saeubern(t, max) {
+    t = String(t == null ? '' : t).replace(/[\r\n\t]+/g, ' ').replace(/<!--|-->/g, '').replace(/\s·\s/g, ' - ')
+      .replace(/·/g, '-').replace(/\s{2,}/g, ' ').trim();
+    return t.slice(0, max || 500);
+  }
+  function sichereUrl(u) {
+    u = String(u || '').trim();
+    // Klammern kodieren, damit der Markdown-Link [titel](url) beim Wiederlesen ganz bleibt
+    return /^https:\/\/[^\s<>"'`]+$/.test(u) && u.length < 2000 ? u.replace(/\(/g, '%28').replace(/\)/g, '%29') : '';
+  }
+  function leereAufgabe(id) {
+    return { id: id, offen: true, text: '', frist: '', rest: [], datum: null, datumQuelle: '', block: null, rang: null,
+      ort: [], kat: '', schloss: false, wdh: null, seit: null, labels: [], frage: '', grund: '', hinweis: '', kurz: '', prio: false, neu: false,
+      typ: '', erledigtAm: '', abschnitt: '', links: [], app: {} };
+  }
+  function kopie(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function blockVon(a, heute) {
+    if (a.block && BLOECKE.indexOf(a.block) >= 0) return a.block;
+    return standardBlock(a, heute);
+  }
+  function standardBlock(a, heute) {
+    var d = a.datum;
+    if (d && d <= heute) return 'heute';
+    if (d && tageZwischen(heute, d) <= 14) return 'danach';
+    if (d) return 'spaeter';
+    return 'danach';
+  }
+  function minRang(modell, block, heute) {
+    var min = null;
+    modell.aufgaben.forEach(function (a) {
+      if (a.offen && blockVon(a, heute) === block && a.rang != null) min = min == null ? a.rang : Math.min(min, a.rang);
+    });
+    return min == null ? 1 : min - 1;
+  }
+  function maxRang(modell, block, heute) {
+    var max = 0;
+    modell.aufgaben.forEach(function (a) {
+      if (a.offen && blockVon(a, heute) === block && a.rang != null) max = Math.max(max, a.rang);
+    });
+    return max + 1;
+  }
+  function sammelAufgabe(modell, typ, heute, idWunsch) {
+    for (var i = 0; i < modell.aufgaben.length; i++) {
+      var a = modell.aufgaben[i];
+      if (a.offen && a.typ === typ) return a;
+    }
+    var n = leereAufgabe(idWunsch || neueId());
+    n.typ = typ;
+    n.text = typ === 'einkauf' ? 'Einkaufen' : 'Bestellen & grössere Einkäufe';
+    n.frist = 'ohne Datum';
+    n.rest = [typ === 'einkauf' ? 'Liste unten bei «Einkaufsliste», in der App ergänzen und abhaken'
+      : 'Liste unten bei «Bestellliste», nach Shop gruppiert, kaufen macht nur Tom', 'Kalender: nein'];
+    n.seit = heute; n.abschnitt = 'ohne';
+    n.block = 'spaeter'; n.rang = maxRang(modell, 'spaeter', heute);
+    modell.aufgaben.push(n);
+    return n;
+  }
+
+  // ---------- Geplant (nur Anzeige) ----------
+  // Erst an einem bestimmten Tag machbar: «geplant für …», «vorgesehen für …», «ab <Datum> …».
+  // Nicht: Fristen, Wunschtermine, Sammelaufgaben. Liefert diesen Tag (ISO) oder ''.
+  function geplantTag(a) {
+    if (!a.datum || a.typ) return '';
+    var f = String(a.frist || '').trim();
+    var vonApp = /^geplant für \d\d\.\d\d\.\d{4} \(App/.test(f); // Morgen, Nächste Woche, Kalender: Toms eigene Wahl
+    if (!vonApp) {
+      if (!/^([a-zäöü-]+\s)?(geplant|vorgesehen) für\s|^ab\s[^,]*\d{1,2}\.\d{1,2}\./i.test(f)) return '';
+      if (/wunsch|spätestens|\bbis\b/i.test(f)) return '';
+      var b = /(\d{1,2})\.\s?[\/–-]\s?(\d{1,2})\.(\d{1,2})\./.exec(f); // «19./20.12.»: ab dem ersten Tag
+      if (b && +b[1] < +b[2] && a.datum.slice(5) === zwei(+b[3]) + '-' + zwei(+b[2])) return a.datum.slice(0, 8) + zwei(+b[1]);
+    } else {
+      var frist = /(?:\bbis|spätestens)[^,;]*?(\d{1,2}\.\d{1,2}\.(?:\d{4})?)/i.exec(f);
+      var ende = frist && datenAusText(frist[1], a.datum)[0];
+      if (ende && ende < a.datum) return ''; // Frist läuft vor dem geplanten Tag ab: sichtbar lassen
+    }
+    return a.datum;
+  }
+  // geplanter Tag ist da (und Tom hat sie seither nicht selbst verschoben): zeigt sich unter «Heute fällig»
+  function geplantDran(a, heute) {
+    var t = geplantTag(a);
+    return !!t && a.offen && !a.schloss && t <= heute && !(a.app && a.app.hand === t);
+  }
+  // Block, in dem die App die Aufgabe zeigt: 'geplant' oder einer der BLOECKE
+  function anzeigeBlock(a, heute) {
+    var t = geplantTag(a);
+    if (t && a.offen && !a.schloss && t > heute) return 'geplant';
+    return geplantDran(a, heute) ? 'heute' : blockVon(a, heute);
+  }
+  function tagText(s, heute) { // «Sa 19.12.», anderes Jahr mit Jahreszahl
+    var d = ausIso(s); if (!d) return '';
+    return ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()] + ' ' + (heute && s.slice(0, 4) !== heute.slice(0, 4) ? chDatum(s) : kurzDatum(s));
+  }
+
+  // ---------- Ereignisse anwenden ----------
+  // gibt true zurück, wenn angewendet (oder schon angewendet), false wenn die Aufgabe fehlt
+  function wendeAn(modell, ev, heute) {
+    if (!modell.einstellungen) modell.einstellungen = kopie(STANDARD_EINSTELLUNGEN);
+    var a = ev.id ? finde(modell, ev.id) : null;
+    switch (ev.typ) {
+      case 'haken': {
+        if (!a) return false;
+        if (!a.offen) return true;
+        a.offen = false; a.erledigtAm = ev.am || heute; a.abschnitt = 'erledigt'; a.app.abgehakt = 1;
+        if (a.typ === 'einkauf' || a.typ === 'bestellen') {
+          var liste = a.typ === 'einkauf' ? 'einkauf' : 'bestellung';
+          modell.artikel = modell.artikel.filter(function (x) { return x.liste !== liste; });
+        }
+        if (a.wdh) {
+          var nid = ev.neueId || (a.id.slice(0, 20) + 'w' + (a.erledigtAm || '').replace(/-/g, '').slice(4));
+          a.app.folge = nid; // für «Rückgängig» im Erledigt-Tab
+          if (!finde(modell, nid)) {
+            var n = kopie(a);
+            n.id = nid; n.offen = true; n.erledigtAm = ''; n.abschnitt = a.datum ? 'mit' : (a.abschnittVorher || 'ohne');
+            n.datum = naechstesDatum(a.wdh, a.datum, a.erledigtAm); n.datumQuelle = 'meta';
+            n.seit = heute; n.frage = ''; n.labels = []; n.neu = false; n.app = {}; n.grund = ''; n.hinweis = ''; n.kurz = '';
+            n.block = null; n.rang = null; n.schloss = false; n.prio = false;
+            n.block = standardBlock(n, heute); n.rang = maxRang(modell, n.block, heute);
+            if (n.datum) { n.frist = 'geplant für ' + chDatum(n.datum) + ' (App: wiederkehrend)'; n.abschnitt = 'mit'; }
+            n.rest = (n.rest || []).filter(function (s) { return !/^in der App abgehakt /.test(s); });
+            modell.aufgaben.push(n);
+          }
+        }
+        return true;
+      }
+      case 'unhaken': {
+        if (!a) return false;
+        if (a.offen) return true;
+        a.offen = true; a.erledigtAm = ''; a.abschnitt = a.datum ? 'mit' : 'ohne'; delete a.app.abgehakt;
+        a.rest = (a.rest || []).filter(function (s) { return !/^in der App abgehakt /.test(s); });
+        a.seit = heute;
+        var folge = ev.neueId || a.app.folge;
+        if (folge) { // beim Abhaken angelegte nächste Wiederholung wieder entfernen
+          modell.aufgaben = modell.aufgaben.filter(function (x) { return !(x.id === folge && x.offen); });
+        }
+        delete a.app.folge;
+        return true;
+      }
+      case 'datum': {
+        if (!a) return false;
+        a.datum = ev.datum || null; a.datumQuelle = ev.datum ? 'meta' : '';
+        // frühere App-Planung entfernen, echte Fristen und Toms Text dahinter behalten
+        var restFrist = String(a.frist || '').replace(/^geplant für \d\d\.\d\d\.\d{4} \(App[^)]*\)(, )?/, '').trim();
+        if (/^ohne (Datum|Eile)$/.test(restFrist)) restFrist = '';
+        if (ev.datum) a.frist = 'geplant für ' + chDatum(ev.datum) + ' (App' + (ev.anlass ? ': ' + saeubern(ev.anlass, 30) : '') + ')'
+          + (restFrist ? ', ' + restFrist : '');
+        else a.frist = restFrist || 'ohne Datum';
+        a.abschnittWunsch = a.datum ? 'mit' : (restFrist ? '' : 'ohne');
+        if (ev.block && BLOECKE.indexOf(ev.block) >= 0 && ev.block !== a.block) {
+          a.block = ev.block; a.rang = ev.block === 'heute' ? minRang(modell, ev.block, heute) : maxRang(modell, ev.block, heute);
+        }
+        delete a.app.hand;
+        a.seit = heute;
+        return true;
+      }
+      case 'schloss': {
+        if (!a) return false;
+        if (ev.an && geplantDran(a, ev.am || heute)) a.block = 'heute'; // dort sperren, wo Tom sie sieht
+        a.schloss = !!ev.an; return true;
+      }
+      case 'prio': { if (!a) return false; a.prio = !!ev.an; return true; } // nur Markierung (rot, Filter), verschiebt nichts
+      case 'verschieben': {
+        if (!a) return false;
+        var tag = ev.am || heute;
+        var block = BLOECKE.indexOf(ev.block) >= 0 ? ev.block : blockVon(a, heute);
+        var gt = geplantTag(a);
+        if (gt && gt <= tag) a.app.hand = gt; // von Hand gesetzt: springt nicht mehr zurück zu «Heute»
+        a.block = block; a.seit = heute; a.app.tom = 1;
+        var folge = Array.isArray(ev.reihenfolge) ? ev.reihenfolge : [];
+        var r = 1;
+        folge.forEach(function (id) {
+          var x = finde(modell, id);
+          if (x && x.offen && (x.id === a.id || anzeigeBlock(x, tag) === block)) { x.rang = r++; if (x.id === a.id || geplantDran(x, tag)) x.block = block; }
+        });
+        // übrige Aufgaben des Blocks hinten anhängen
+        modell.aufgaben.forEach(function (x) {
+          if (x.offen && anzeigeBlock(x, tag) === block && folge.indexOf(x.id) < 0) x.rang = r++;
+        });
+        return true;
+      }
+      case 'neu': {
+        if (ev.neueId && finde(modell, ev.neueId)) return true;
+        var t = saeubern(ev.text, 400);
+        if (!t) return true;
+        var b = BLOECKE.indexOf(ev.block) >= 0 ? ev.block : null;
+        var na = leereAufgabe(ev.neueId || neueId());
+        na.text = t;
+        na.datum = ev.datum || null; na.datumQuelle = ev.datum ? 'meta' : '';
+        na.frist = ev.datum ? 'geplant für ' + chDatum(ev.datum) + ' (App)' : 'ohne Datum';
+        na.rest = ['Tom in der App ' + chDatum(ev.am || heute), 'Kalender: nein'];
+        na.ort = (ev.ort || []).filter(function (o) { return ORTE.indexOf(o) >= 0; });
+        na.seit = heute; na.neu = true; na.abschnitt = na.datum ? 'mit' : 'ohne';
+        na.block = b || standardBlock(na, heute);
+        na.rang = ev.oben === false ? maxRang(modell, na.block, heute) : minRang(modell, na.block, heute);
+        if (ev.wdh && wdhLesen(ev.wdh)) na.wdh = ev.wdh;
+        modell.aufgaben.push(na);
+        return true;
+      }
+      case 'text': { // Tom ändert den Wortlaut direkt
+        if (!a) return false;
+        var tt = saeubern(ev.text, 400); if (tt) { a.text = tt; a.seit = heute; a.kurz = ''; } // Überschrift macht Claude neu
+        return true;
+      }
+      case 'unterlage': {
+        if (!a) return false;
+        var url = sichereUrl(ev.url); if (!url) return true;
+        for (var i = 0; i < a.links.length; i++) if (a.links[i].url === url) return true;
+        a.links.push({ titel: saeubern(ev.titel || 'Unterlage', 60) || 'Unterlage', url: url, neu: true });
+        a.seit = heute;
+        return true;
+      }
+      case 'unterlage_weg': {
+        if (!a) return false;
+        a.links = a.links.filter(function (l) { return l.url !== ev.url; });
+        return true;
+      }
+      case 'wdh': {
+        if (!a) return false;
+        a.wdh = ev.wdh && wdhLesen(ev.wdh) ? ev.wdh : null;
+        return true;
+      }
+      case 'artikel_neu': {
+        if (ev.neueId && findeArtikel(modell, ev.neueId)) return true;
+        var tx = saeubern(ev.text, 200); if (!tx) return true;
+        var lst = ev.liste === 'bestellung' ? 'bestellung' : 'einkauf';
+        modell.artikel.push({ id: ev.neueId || neueId(), liste: lst, text: tx, shop: saeubern(ev.shop || '', 40) });
+        var s = sammelAufgabe(modell, lst === 'einkauf' ? 'einkauf' : 'bestellen', heute, ev.sammelId);
+        s.seit = heute;
+        return true;
+      }
+      case 'artikel_haken': {
+        modell.artikel = modell.artikel.filter(function (x) { return x.id !== ev.id; });
+        return true;
+      }
+      case 'einstellung': {
+        if (ev.schluessel === 'ladenhueterTage') {
+          var n2 = parseInt(ev.wert, 10); if (n2 >= 3 && n2 <= 365) modell.einstellungen.ladenhueterTage = n2;
+        } else if (ev.schluessel === 'besuchEnde') {
+          modell.einstellungen.besuchEnde = ausIso(ev.wert) ? ev.wert : '';
+        }
+        return true;
+      }
+      default:
+        return true; // kommentar, diktat, aktualisieren: nicht mechanisch
+    }
+  }
+
+  // Paare «haken» + «unhaken» derselben Aufgabe im selben Stapel heben sich auf (Position bleibt erhalten)
+  function stapelBereinigen(events) {
+    var weg = {};
+    for (var i = 0; i < events.length; i++) {
+      var e = events[i];
+      if (e.typ !== 'unhaken') continue;
+      for (var j = i - 1; j >= 0; j--) {
+        var f = events[j];
+        if (weg[j] || f.id !== e.id) continue;
+        if (f.typ === 'unhaken') break;
+        if (f.typ === 'haken') { weg[i] = weg[j] = true; break; }
+      }
+    }
+    return events.filter(function (_, i) { return !weg[i]; });
+  }
+
+  // ---------- Ansicht ----------
+  function istLadenhueter(a, heute, tage) {
+    if (!a.offen || a.typ) return false;
+    if (a.datum && a.datum > heute) return false;
+    var zukunft = datenAusText(a.frist, heute).some(function (d) { return d > heute; });
+    if (zukunft) return false;
+    if (!a.seit) return false;
+    return tageZwischen(a.seit, heute) >= (tage || 30);
+  }
+
+  function ansicht(modell, heute) {
+    var tage = (modell.einstellungen && modell.einstellungen.ladenhueterTage) || 30;
+    var bloecke = {}; BLOECKE.forEach(function (b) { bloecke[b] = []; });
+    var offen = modell.aufgaben.filter(function (a) { return a.offen; });
+    offen.forEach(function (a) {
+      a._block = blockVon(a, heute);
+      a._labels = (a.labels || []).slice();
+      if (istLadenhueter(a, heute, tage) && a._labels.indexOf('ladenhueter') < 0) a._labels.push('ladenhueter');
+      a._heute = anzeigeBlock(a, heute) !== 'geplant' && (a._block === 'heute' || (!!a.datum && a.datum <= heute) || geplantDran(a, heute));
+      bloecke[a._block].push(a);
+    });
+    BLOECKE.forEach(function (b) {
+      bloecke[b].sort(function (x, y) {
+        var rx = x.rang == null ? 1e9 : x.rang, ry = y.rang == null ? 1e9 : y.rang;
+        if (rx !== ry) return rx - ry;
+        var dx = x.datum || '9999', dy = y.datum || '9999';
+        return dx < dy ? -1 : dx > dy ? 1 : 0;
+      });
+    });
+    var erledigt = modell.aufgaben.filter(function (a) { return !a.offen && a.id; });
+    erledigt.sort(function (x, y) { return (y.erledigtAm || '') < (x.erledigtAm || '') ? -1 : (y.erledigtAm || '') > (x.erledigtAm || '') ? 1 : 0; });
+    return { bloecke: bloecke, erledigt: erledigt, anzahlOffen: offen.length };
+  }
+
+  // Ansicht der App: wie ansicht(), dazu «Geplant» (nach Datum) und fällig gewordene Geplante unten bei «Heute».
+  // Die Zentrale nutzt weiter ansicht(): gespeicherte Blöcke bleiben unverändert.
+  function anzeige(modell, heute) {
+    var s = ansicht(modell, heute);
+    var bloecke = {}, geplant = [], dran = [];
+    BLOECKE.forEach(function (b) {
+      bloecke[b] = [];
+      s.bloecke[b].forEach(function (a) {
+        var z = anzeigeBlock(a, heute);
+        a._geplant = geplantTag(a); a._block = z;
+        if (z === 'geplant') geplant.push(a);
+        else if (z === 'heute' && b !== 'heute') dran.push(a);
+        else bloecke[z].push(a);
+      });
+    });
+    var nachTag = function (x, y) { return x._geplant < y._geplant ? -1 : x._geplant > y._geplant ? 1 : 0; };
+    bloecke.heute = bloecke.heute.concat(dran.sort(nachTag));
+    geplant.sort(nachTag);
+    return { bloecke: bloecke, geplant: geplant, erledigt: s.erledigt, anzahlOffen: s.anzahlOffen };
+  }
+
+  return {
+    geplantTag: geplantTag, anzeigeBlock: anzeigeBlock, anzeige: anzeige, tagText: tagText,
+    BLOECKE: BLOECKE, BLOCK_NAMEN: BLOCK_NAMEN, ORTE: ORTE, ORT_NAMEN: ORT_NAMEN, MECHANISCH: MECHANISCH, KI_TYPEN: KI_TYPEN,
+    STANDARD_EINSTELLUNGEN: STANDARD_EINSTELLUNGEN,
+    iso: iso, ausIso: ausIso, plusTage: plusTage, plusMonate: plusMonate, tageZwischen: tageZwischen, chDatum: chDatum,
+    kurzDatum: kurzDatum, datenAusText: datenAusText, naechsterMontag: naechsterMontag,
+    wdhLesen: wdhLesen, wdhText: wdhText, naechstesDatum: naechstesDatum,
+    neueId: neueId, finde: finde, findeArtikel: findeArtikel, saeubern: saeubern, sichereUrl: sichereUrl,
+    leereAufgabe: leereAufgabe, kopie: kopie, blockVon: blockVon, standardBlock: standardBlock, maxRang: maxRang,
+    minRang: minRang, wendeAn: wendeAn, stapelBereinigen: stapelBereinigen, istLadenhueter: istLadenhueter, ansicht: ansicht
+  };
+}));
+
+</script>
+<script>
+/* Eigene Seite (GitHub Pages): spricht mit Apps Script als API statt über google.script.run.
+ * Zugang: API-Adresse und Schlüssel kommen einmal über den Einrichtungslink aus der alten App (#a=…&k=…).
+ * Der #-Teil geht nie an einen Server. Gespeichert wird nur lokal auf dem Gerät; angezeigt wird der Schlüssel nie.
+ * Am iPhone bleibt der #-Teil in Safari stehen, damit «Zum Home-Bildschirm» ihn übernimmt (die Home-Bildschirm-App
+ * hat eigenen Speicher und kennt sonst den Schlüssel nicht). In der Home-Bildschirm-App und am Computer wird er nach
+ * dem Speichern aus der Adresse entfernt. */
+(function () {
+  'use strict';
+  var K = window.Kern;
+  var ZUGANG = 'aufgaben-zugang-v1', ORTE = 'aufgaben-orte-v1';
+  var API_MUSTER = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+  var SCHL_MUSTER = /^[A-Za-z0-9]{40,200}$/;
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+
+  function lies(name) { try { return JSON.parse(localStorage.getItem(name) || 'null'); } catch (e) { return null; } }
+  function schreib(name, wert) { try { localStorage.setItem(name, JSON.stringify(wert)); return true; } catch (e) { return false; } }
+  function ausFragment(text) {
+    var teil = String(text || '');
+    var i = teil.indexOf('#'); if (i >= 0) teil = teil.slice(i + 1);
+    var p = {};
+    teil.split('&').forEach(function (x) { var j = x.indexOf('='); if (j > 0) { try { p[x.slice(0, j)] = decodeURIComponent(x.slice(j + 1)); } catch (e) { /* kaputt */ } } });
+    return API_MUSTER.test(p.a || '') && SCHL_MUSTER.test(p.k || '') ? { a: p.a, k: p.k } : null;
+  }
+  function fragmentWeg() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* egal */ } }
+
+  // ---------- Zugang beim Start ----------
+  var zugang = null, ausLink = ausFragment(location.hash);
+  if (ausLink) { schreib(ZUGANG, ausLink); zugang = ausLink; if (standalone || !ios) fragmentWeg(); }
+  else { var z = lies(ZUGANG); if (z && API_MUSTER.test(z.a || '') && SCHL_MUSTER.test(z.k || '')) zugang = z; }
+  // Einrichtungslink in einen schon offenen Tab eingefügt: neu starten
+  window.addEventListener('hashchange', function () {
+    var neu = ausFragment(location.hash);
+    if (neu && (!zugang || neu.k !== zugang.k || neu.a !== zugang.a)) location.reload();
+  });
+
+  // Manifest nur ausserhalb von iOS: Chrome braucht es zum Installieren; iOS soll beim Hinzufügen die aktuelle
+  // Adresse (mit #-Teil) nehmen und nicht die start_url aus dem Manifest.
+  if (!ios) {
+    var l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest';
+    document.head.appendChild(l);
+  }
+
+  // Orte: Bezeichnungen kommen vom Server (die öffentliche Seite enthält nur allgemeine Orte)
+  function orteAnwenden(liste) {
+    if (!Array.isArray(liste) || !K) return;
+    var ok = liste.filter(function (x) { return Array.isArray(x) && /^[a-z]{2,20}$/.test(x[0]) && typeof x[1] === 'string' && x[1].length <= 30; });
+    if (!ok.length) return;
+    K.ORTE.splice.apply(K.ORTE, [0, K.ORTE.length].concat(ok.map(function (x) { return x[0]; })));
+    ok.forEach(function (x) { K.ORT_NAMEN[x[0]] = x[1]; });
+  }
+  orteAnwenden(lies(ORTE));
+
+  // ---------- Hinweis ohne (gültigen) Schlüssel ----------
+  function hinweis(grund) {
+    var box = document.createElement('div');
+    box.className = 'zugang';
+    box.innerHTML = '<img src="symbole/symbol-180.png" alt=""><h1>Aufgaben</h1>' +
+      '<div class="mut grund"></div>' +
+      '<div>In der alten App unter <b>Mehr → Neue App einrichten</b></div>' +
+      '<details><summary>Oder Einrichtungslink hier einfügen</summary><div class="stapel" style="margin-top:8px">' +
+      '<input class="feld" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Einrichtungslink" placeholder="Link aus «Link kopieren»">' +
+      '<button class="knopf haupt">Verbinden</button><div class="mut klein-text fehler"></div></div></details>';
+    box.querySelector('.grund').textContent = grund;
+    var feld = box.querySelector('input'), knopf = box.querySelector('button'), fehler = box.querySelector('.fehler');
+    knopf.onclick = function () {
+      var neu = ausFragment(feld.value);
+      feld.value = '';
+      if (!neu) { fehler.textContent = 'Das ist kein gültiger Einrichtungslink.'; return; }
+      schreib(ZUGANG, neu);
+      if (ios && !standalone) location.replace(location.pathname + '#a=' + encodeURIComponent(neu.a) + '&k=' + encodeURIComponent(neu.k));
+      location.reload();
+    };
+    return box;
+  }
+  function hinweisZeigen(grund) {
+    if (document.querySelector('.zugang-hg')) return;
+    var hg = document.createElement('div');
+    hg.className = 'zugang-hg';
+    hg.style.cssText = 'position:fixed;inset:0;z-index:200;background:var(--bg);overflow:auto';
+    hg.appendChild(hinweis(grund));
+    document.body.appendChild(hg);
+  }
+
+  // ---------- Aufruf ----------
+  function rufe(fn, args) {
+    if (!zugang) return Promise.reject(new Error('kein Zugang'));
+    var abbruch = typeof AbortController === 'function' ? new AbortController() : null;
+    var uhr = setTimeout(function () { if (abbruch) abbruch.abort(); }, 45000);
+    return fetch(zugang.a, {
+      method: 'POST', redirect: 'follow', credentials: 'omit', cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // einfache Anfrage, kein CORS-Preflight
+      body: JSON.stringify({ k: zugang.k, fn: fn, args: args }),
+      signal: abbruch ? abbruch.signal : undefined
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      clearTimeout(uhr);
+      if (j && j.ok) {
+        if (j.r && j.r.orte) { orteAnwenden(j.r.orte); schreib(ORTE, j.r.orte); }
+        if (j.r && j.r.daten && j.r.daten.orte) { orteAnwenden(j.r.daten.orte); schreib(ORTE, j.r.daten.orte); }
+        return j.r;
+      }
+      if (j && j.grund === 'schluessel') {
+        hinweisZeigen('Der Schlüssel auf diesem Gerät gilt nicht mehr. Bitte neu einrichten.');
+        throw new Error('Schlüssel ungültig');
+      }
+      throw new Error((j && j.text) || 'Fehler beim Server');
+    }, function (e) { clearTimeout(uhr); throw e; });
+  }
+
+  // ---------- Teil unter «Mehr» ----------
+  function mehr(el, bestaetigen) {
+    return el('div', { cls: 'karte stapel' }, [
+      el('div', { cls: 'klein-text', text: 'Verbindung: eingerichtet. Der Schlüssel ist nur auf diesem Gerät gespeichert.' }),
+      el('div', { cls: 'zeile' }, [el('button', { cls: 'knopf klein', text: 'Von diesem Gerät abmelden', onclick: function () {
+        bestaetigen('Schlüssel von diesem Gerät löschen? Danach braucht es den Einrichtungslink aus der alten App.', 'Ja, abmelden', function () {
+          try { localStorage.removeItem(ZUGANG); } catch (e) { /* egal */ }
+          fragmentWeg(); location.reload();
+        });
+      } })])]);
+  }
+
+  window.AufgabenApi = { rufe: rufe, mehr: mehr, ohneZugang: !zugang };
+
+  if (!zugang) {
+    // Seite ohne Schlüssel: nur der Hinweis, die App startet nicht
+    Array.prototype.forEach.call(document.body.children, function (c) { if (c.tagName !== 'SCRIPT') c.style.display = 'none'; });
+    document.body.style.paddingBottom = '0';
+    document.body.appendChild(hinweis('Diese Seite ist noch nicht mit deiner Liste verbunden.'));
+  } else if (ios && !standalone) {
+    // Safari am iPhone: Tipp zum Hinzufügen (der #-Teil bleibt dafür in der Adresse)
+    var wrap = document.querySelector('.wrap');
+    var weg = false; try { weg = !!sessionStorage.getItem('aufgaben-tipp-weg'); } catch (e) { /* egal */ }
+    if (wrap && !weg) {
+      var tipp = document.createElement('div');
+      tipp.className = 'ios-tipp';
+      tipp.innerHTML = '<span>Für das eigene Symbol: unten <b>Teilen</b> → <b>Zum Home-Bildschirm</b>, danach die App dort öffnen.</span><button class="knopf klein" aria-label="Tipp schliessen">✕</button>';
+      tipp.querySelector('button').onclick = function () { tipp.remove(); try { sessionStorage.setItem('aufgaben-tipp-weg', '1'); } catch (e) { /* egal */ } };
+      wrap.insertBefore(tipp, wrap.firstChild);
+    }
+  }
+})();
+
+</script>
+<script>
+/* Aufgaben-App: Oberfläche (läuft in Apps Script, als eigene Seite mit API oder lokal mit Ersatz-Server) */
+(function () {
+  'use strict';
+  var K = window.Kern;
+  var SPEICHER = 'aufgaben-app-v1';
+  var VERSION = '1.2';
+  var z = {
+    abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
+    offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
+    nachAktualisieren: true
+  };
+  var pollUhr = null, renderWartet = false, toastUhr = null;
+
+  // ---------- Hilfen ----------
+  function heute() { return K.iso(new Date()); }
+  function uuid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function el(tag, attrs, kinder) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'text') e.textContent = v;
+      else if (k === 'cls') e.className = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    });
+    (kinder || []).forEach(function (c) { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c))); });
+    return e;
+  }
+  function $(id) { return document.getElementById(id); }
+  // Überschrift: von Claude gesetzt (kurz), sonst aus dem Text abgeleitet
+  function ohneLinks(t) { return String(t || '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/`/g, ''); }
+  function kurzTitel(a) {
+    if (a.kurz) return a.kurz;
+    var t = ohneLinks(a.text).replace(/\s+/g, ' ').trim();
+    var schnitt = t.search(/ \(|: |\. | – | - /);
+    if (schnitt > 8) t = t.slice(0, schnitt);
+    if (t.length > 55) { t = t.slice(0, 52); t = t.slice(0, Math.max(t.lastIndexOf(' '), 30)) + ' …'; }
+    return t;
+  }
+  function brauchtVolltext(a) { return ohneLinks(a.text).replace(/\s+/g, ' ').trim() !== kurzTitel(a); }
+  // Ganzer Text mit anklickbaren Links (nur https/http über sichereUrl)
+  function volltext(text) {
+    var box = el('div', { cls: 'volltext' });
+    var re = /\[([^\]]{1,200})\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)]+)/g, i = 0, m;
+    text = String(text || '');
+    while ((m = re.exec(text))) {
+      if (m.index > i) box.append(document.createTextNode(text.slice(i, m.index)));
+      var url = K.sichereUrl(m[2] || m[3]);
+      var titel = m[1] || (m[3] || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+      box.append(url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: titel, onclick: function (e) { e.stopPropagation(); } }) : document.createTextNode(m[0]));
+      i = re.lastIndex;
+    }
+    if (i < text.length) box.append(document.createTextNode(text.slice(i)));
+    return box;
+  }
+  function speichern() {
+    try {
+      localStorage.setItem(SPEICHER, JSON.stringify({ abzug: z.abzug, events: z.events, status: z.status, briefing: z.briefing,
+        outbox: z.outbox, filter: z.filter, entwurf: z.entwurf, entwuerfe: z.entwuerfe, gekauft: z.gekauft.slice(0, 20),
+        letzteLadung: z.letzteLadung, nachAktualisieren: z.nachAktualisieren, schrift: z.schrift }));
+    } catch (e) { /* voll oder gesperrt */ }
+  }
+  var SCHRIFT = [0.8, 0.88, 1, 1.12, 1.25];
+  function schriftAnwenden() {
+    if (SCHRIFT.indexOf(z.schrift) < 0) z.schrift = 1;
+    document.documentElement.style.setProperty('--s', String(z.schrift));
+    document.documentElement.classList.toggle('kompakt', z.schrift < 1);
+  }
+  function speicherGeht() {
+    try { localStorage.setItem(SPEICHER + '-t', '1'); localStorage.removeItem(SPEICHER + '-t'); return true; } catch (e) { return false; }
+  }
+  function ladenLokal() {
+    try { var d = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); if (d) Object.keys(d).forEach(function (k) { z[k] = d[k]; }); } catch (e) { /* egal */ }
+    z.outbox = z.outbox || []; z.events = z.events || []; z.gekauft = z.gekauft || []; z.entwuerfe = z.entwuerfe || {};
+  }
+  function vorZeit(isoZeit) {
+    if (!isoZeit) return 'unbekannt';
+    var min = Math.round((Date.now() - Date.parse(isoZeit)) / 60000);
+    if (min < 1) return 'gerade eben';
+    if (min < 60) return 'vor ' + min + ' Min.';
+    var h = Math.round(min / 60);
+    if (h < 24) return 'vor ' + h + ' Std.';
+    var d = new Date(isoZeit);
+    return 'am ' + d.getDate() + '.' + (d.getMonth() + 1) + '.';
+  }
+  function server(fn, args) {
+    return new Promise(function (ok, nein) {
+      if (window.google && google.script && google.script.run) {
+        var r = google.script.run.withSuccessHandler(ok).withFailureHandler(nein);
+        r[fn].apply(r, args || []);
+      } else if (window.AufgabenApi) { // eigene Seite: Apps Script als API (web/seite/seite.js)
+        window.AufgabenApi.rufe(fn, args || []).then(ok, nein);
+      } else if (window.MockServer) {
+        window.MockServer[fn].apply(null, args || []).then(ok, nein);
+      } else nein(new Error('kein Server'));
+    });
+  }
+
+  // ---------- Modell ----------
+  function offeneEvents() {
+    var bis = (z.abzug && z.abzug.verarbeitetBis) || 0;
+    var vomServer = (z.events || []).filter(function (e) { return e.seq > bis; }).sort(function (a, b) { return a.seq - b.seq; });
+    var cids = {}; vomServer.forEach(function (e) { cids[e.cid] = 1; });
+    return vomServer.concat(z.outbox.filter(function (e) { return !cids[e.cid]; }));
+  }
+  function modell() {
+    var a = z.abzug || { aufgaben: [], artikel: [], einstellungen: K.STANDARD_EINSTELLUNGEN };
+    var m = { aufgaben: K.kopie(a.aufgaben || []), artikel: K.kopie(a.artikel || []), einstellungen: K.kopie(a.einstellungen || K.STANDARD_EINSTELLUNGEN) };
+    var evs = offeneEvents();
+    var eb = erledigtBis();
+    var mech = K.stapelBereinigen(evs.filter(function (e) { return K.MECHANISCH.indexOf(e.typ) >= 0 && !(e.seq && e.seq <= eb); }));
+    var t = heute();
+    mech.forEach(function (e) { try { K.wendeAn(m, e, t); } catch (x) { /* einzelnes Ereignis überspringen */ } });
+    m.kommentare = {}; m.diktate = []; m.antworten = [];
+    evs.forEach(function (e) {
+      if (e.typ === 'kommentar' && e.id) (m.kommentare[e.id] = m.kommentare[e.id] || []).push(e);
+      else if (e.typ === 'kommentar') m.antworten.push(e);
+      else if (e.typ === 'diktat') m.diktate.push(e);
+    });
+    var lokal = {}; z.outbox.forEach(function (e) { if (e.id) lokal[e.id] = 1; if (e.neueId) lokal[e.neueId] = 1; });
+    m.aufgaben.forEach(function (x) { x._lokal = !!lokal[x.id]; });
+    m.ansicht = K.anzeige(m, t);
+    return m;
+  }
+  function finde(m, id) { return K.finde(m, id); }
+
+  // ---------- Ereignisse ----------
+  function ereignis(typ, daten, aufgabe) {
+    var e = { cid: uuid(), typ: typ, ts: new Date().toISOString(), am: heute() };
+    Object.keys(daten || {}).forEach(function (k) { if (daten[k] !== undefined) e[k] = daten[k]; });
+    if (aufgabe) e.aufgabeText = aufgabe.text;
+    z.outbox.push(e);
+    speichern(); zeichnen(true); senden();
+    return e;
+  }
+  function ausOutboxNehmen(cid) {
+    var n = z.outbox.length;
+    z.outbox = z.outbox.filter(function (e) { return e.cid !== cid; });
+    return z.outbox.length < n;
+  }
+  function senden() {
+    if (z.sendet || !z.outbox.length) return;
+    z.sendet = true;
+    var stapel = z.outbox.slice(0, 50);
+    server('api_senden', [stapel]).then(function (res) {
+      var ang = {}; (res.angenommen || []).forEach(function (c) { ang[c] = 1; });
+      z.outbox = z.outbox.filter(function (e) { return !ang[e.cid]; });
+      z.offline = false;
+      uebernehmen(res.daten, true);
+    }).catch(function () {
+      z.offline = true; zeichneStatus();
+      setTimeout(senden, 15000);
+    }).then(function () {
+      z.sendet = false;
+      if (z.outbox.length && !z.offline) setTimeout(senden, 300);
+    });
+  }
+  function laden() {
+    if (z.laedt) return;
+    z.laedt = true; zeichneStatus();
+    server('api_laden', []).then(function (d) { z.offline = false; uebernehmen(d); })
+      .catch(function () { z.offline = true; zeichneStatus(); planen(); })
+      .then(function () { z.laedt = false; zeichneStatus(); });
+  }
+  function uebernehmen(d, ohneVoll) {
+    if (!d) return;
+    if (d.abzug) z.abzug = d.abzug;
+    if (d.events) z.events = d.events;
+    if (d.status !== undefined) z.status = d.status;
+    if (d.briefing !== undefined) z.briefing = d.briefing;
+    z.letzteLadung = Date.now();
+    speichern(); zeichnen(); planen();
+    if (z.outbox.length) senden();
+  }
+  // bis hier hat die Zentrale Mechanisches und «Aktualisieren» übernommen (auch wenn der Claude-Teil scheiterte)
+  function erledigtBis() {
+    var a = z.abzug || {};
+    return Math.max(a.verarbeitetBis || 0, a.erledigtBis || 0);
+  }
+  function aktualisierenWartet() {
+    var f = z.status && z.status.fehler;
+    var eb = Math.max(erledigtBis(), (f && f.seq) || 0); // ein Auftrag, der zu einem Fehler führte, wartet nicht mehr
+    return offeneEvents().some(function (e) { return e.typ === 'aktualisieren' && !(e.seq && e.seq <= eb); });
+  }
+  // Bestätigen über das eigene Blatt (window.confirm ist im Apps-Script-Rahmen am iPhone unzuverlässig)
+  function bestaetigen(frage, jaText, wennJa) {
+    var hg = blatt(frage, [el('div', { cls: 'zeile ende' }, [
+      el('button', { cls: 'knopf', text: 'Abbrechen', onclick: function () { hg.remove(); } }),
+      el('button', { cls: 'knopf haupt', text: jaText, onclick: function () { hg.remove(); wennJa(); } })])]);
+  }
+  function planen() {
+    clearTimeout(pollUhr);
+    if (document.hidden) return;
+    var schnell = aktualisierenWartet() || (z.status && z.status.zustand === 'arbeitet');
+    pollUhr = setTimeout(laden, schnell ? 6000 : 60000);
+  }
+
+  // ---------- Toast ----------
+  function toast(text, knopfText, aktion, sek) {
+    var t = $('toast');
+    t.innerHTML = '';
+    t.append(el('span', { text: text }));
+    if (knopfText) t.append(el('button', { text: knopfText, onclick: function () { t.classList.add('versteckt'); aktion(); } }));
+    t.classList.remove('versteckt');
+    clearTimeout(toastUhr);
+    toastUhr = setTimeout(function () { t.classList.add('versteckt'); }, (sek || 6) * 1000);
+  }
+
+  // ---------- Aktionen ----------
+  function abhaken(a) {
+    if ((a.typ === 'einkauf' || a.typ === 'bestellen') && !a._bestaetigt) {
+      bestaetigen('Alles auf dieser Liste als erledigt markieren?', 'Ja, alles erledigt', function () { a._bestaetigt = true; abhaken(a); });
+      return;
+    }
+    delete a._bestaetigt;
+    var e = ereignis('haken', { id: a.id, neueId: a.wdh ? K.neueId() : undefined }, a);
+    toast(a.wdh ? 'Erledigt, nächste ist angelegt' : 'Erledigt', 'Rückgängig', function () {
+      if (!ausOutboxNehmen(e.cid)) ereignis('unhaken', { id: a.id, neueId: e.neueId }, a);
+      else { speichern(); zeichnen(); }
+    });
+  }
+  function datumSetzen(a, datum, block, anlass) {
+    ereignis('datum', { id: a.id, datum: datum, block: block, anlass: anlass }, a);
+    toast(datum ? 'Datum: ' + K.chDatum(datum) + (datum > heute() && !a.schloss && !a.typ ? ', unten unter «Geplant»' : '') : 'Datum entfernt');
+  }
+  function schlossUmschalten(a) {
+    var warGeplant = a._block === 'geplant';
+    ereignis('schloss', { id: a.id, an: !a.schloss }, a);
+    toast(a.schloss ? 'Schloss gelöst, Claude sortiert wieder'
+      : warGeplant ? 'Gesperrt: steht jetzt unter «' + K.BLOCK_NAMEN[K.blockVon(a, heute())] + '»' : 'Gesperrt: Claude verschiebt sie nicht mehr');
+  }
+  function aktualisieren() {
+    if (aktualisierenWartet()) { toast('Auftrag läuft schon'); return; }
+    ereignis('aktualisieren', {});
+    toast(z.offline ? 'Offline gespeichert, wird gesendet, sobald Empfang da ist' : 'Auftrag an die Zentrale geschickt');
+  }
+
+  // ---------- Status ----------
+  function zeichneStatus() {
+    var s = $('status'); if (!s) return;
+    s.innerHTML = '';
+    var st = z.status || {};
+    var punkt = 'ok', text = '';
+    var pulsAlt = st.puls ? (Date.now() - Date.parse(st.puls)) / 60000 : 999;
+    if (z.offline) { punkt = 'offline'; text = 'Offline' + (z.outbox.length ? ', ' + z.outbox.length + ' Änderung(en) warten' : '') + ' – wird später gesendet'; }
+    else if (z.outbox.length) { punkt = 'arbeitet'; text = z.outbox.length + ' Änderung(en) werden gesendet …'; }
+    else if (st.zustand === 'arbeitet') { punkt = 'arbeitet'; text = st.text || 'Claude arbeitet …'; }
+    else if (aktualisierenWartet()) {
+      punkt = 'arbeitet';
+      text = pulsAlt > 20 ? 'Auftrag wartet: Zentrale scheint aus, er bleibt liegen bis zum nächsten Lauf' : 'Auftrag ist da, die Zentrale startet gleich …';
+    } else if (st.zustand === 'fehler') { punkt = 'fehler'; text = st.text || 'Fehler beim letzten Lauf'; }
+    else {
+      text = 'Stand ' + vorZeit(z.abzug && z.abzug.erstellt);
+      if (pulsAlt > 30 && st.puls) text += ' · Zentrale zuletzt ' + vorZeit(st.puls);
+    }
+    if (z.laedt) text += ' · lädt …';
+    s.append(el('span', { cls: 'punkt ' + punkt }), el('span', { text: text }));
+    var k = $('akt-knopf');
+    if (k) {
+      var laeuft = aktualisierenWartet() || st.zustand === 'arbeitet';
+      k.disabled = laeuft; k.textContent = laeuft ? 'Läuft …' : 'Aktualisieren';
+    }
+  }
+
+  // ---------- Kalender ----------
+  function kalender(gewaehlt, wenn) {
+    var basis = K.ausIso(gewaehlt || heute()); var jahr = basis.getFullYear(), monat = basis.getMonth();
+    var box = el('div', { cls: 'kalender' });
+    var monate = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    function bau() {
+      box.innerHTML = '';
+      box.append(el('div', { cls: 'kal-kopf' }, [
+        el('button', { cls: 'knopf klein', text: '‹', 'aria-label': 'Monat zurück', onclick: function () { monat--; if (monat < 0) { monat = 11; jahr--; } bau(); } }),
+        el('b', { text: monate[monat] + ' ' + jahr }),
+        el('button', { cls: 'knopf klein', text: '›', 'aria-label': 'Monat vor', onclick: function () { monat++; if (monat > 11) { monat = 0; jahr++; } bau(); } })
+      ]));
+      var g = el('div', { cls: 'kal-gitter' });
+      ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].forEach(function (w) { g.append(el('div', { cls: 'wt', text: w })); });
+      var erster = new Date(jahr, monat, 1); var leer = (erster.getDay() + 6) % 7;
+      for (var i = 0; i < leer; i++) g.append(el('div'));
+      var tage = new Date(jahr, monat + 1, 0).getDate(); var h = heute();
+      for (var t = 1; t <= tage; t++) {
+        (function (t) {
+          var d = jahr + '-' + (monat < 9 ? '0' : '') + (monat + 1) + '-' + (t < 10 ? '0' : '') + t;
+          g.append(el('button', { text: String(t), cls: (d === h ? 'heute ' : '') + (d === gewaehlt ? 'gewaehlt ' : '') + (d < h ? 'vorbei' : ''),
+            'aria-label': K.chDatum(d), onclick: function () { wenn(d); } }));
+        })(t);
+      }
+      box.append(g);
+    }
+    bau();
+    return box;
+  }
+  function blatt(titel, inhalt) {
+    var hg = el('div', { cls: 'blatt-hg', onclick: function (e) { if (e.target === hg) hg.remove(); } });
+    var b = el('div', { cls: 'blatt', role: 'dialog', 'aria-label': titel }, [el('h3', { text: titel })].concat(inhalt));
+    hg.append(b); document.body.append(hg);
+    return hg;
+  }
+  function kalenderBlatt(a) {
+    var hg = blatt('Datum wählen', [kalender(a.datum, function (d) { hg.remove(); datumSetzen(a, d, null, ''); }),
+      el('div', { cls: 'zeile ende' }, [el('button', { cls: 'knopf klein', text: 'Abbrechen', onclick: function () { hg.remove(); } })])]);
+  }
+
+  // ---------- Neue Aufgabe ----------
+  function neuBlatt() {
+    var wahl = { datum: null, block: 'naechstes', ort: [], wdh: '' };
+    var text = el('textarea', { cls: 'feld', placeholder: 'Was ist zu tun?', 'aria-label': 'Aufgabe', rows: '3' });
+    var datumKnopf = el('button', { cls: 'knopf klein', text: '📅 Datum' });
+    var kalBox = el('div', { cls: 'versteckt' });
+    datumKnopf.onclick = function () {
+      kalBox.innerHTML = '';
+      kalBox.append(kalender(wahl.datum, function (d) { wahl.datum = d; datumKnopf.textContent = '📅 ' + K.chDatum(d); kalBox.classList.add('versteckt'); }));
+      kalBox.classList.toggle('versteckt');
+    };
+    var bloecke = el('div', { cls: 'ort-wahl' });
+    K.BLOECKE.forEach(function (b) {
+      var k = el('button', { cls: 'chip', 'aria-pressed': String(b === wahl.block), text: K.BLOCK_NAMEN[b].replace(' oder bei Gelegenheit', ''), onclick: function () {
+        wahl.block = b; Array.prototype.forEach.call(bloecke.children, function (c) { c.setAttribute('aria-pressed', 'false'); }); k.setAttribute('aria-pressed', 'true');
+      } });
+      bloecke.append(k);
+    });
+    var orte = el('div', { cls: 'ort-wahl' });
+    K.ORTE.forEach(function (o) {
+      var k = el('button', { cls: 'chip', 'aria-pressed': 'false', text: K.ORT_NAMEN[o], onclick: function () {
+        var i = wahl.ort.indexOf(o); if (i >= 0) wahl.ort.splice(i, 1); else wahl.ort.push(o);
+        k.setAttribute('aria-pressed', String(i < 0));
+      } });
+      orte.append(k);
+    });
+    var wdh = wdhWahl('', function (c) { wahl.wdh = c; });
+    var hg = blatt('Neue Aufgabe', [text,
+      el('div', { cls: 'zeile' }, [datumKnopf]), kalBox,
+      el('div', { cls: 'mut klein-text', text: 'Wohin in der Liste (oben im Block):' }), bloecke,
+      el('div', { cls: 'mut klein-text', text: 'Ort (optional):' }), orte,
+      el('div', { cls: 'mut klein-text', text: 'Wiederholung (optional):' }), wdh,
+      el('div', { cls: 'zeile ende' }, [
+        el('button', { cls: 'knopf', text: 'Abbrechen', onclick: function () { hg.remove(); } }),
+        el('button', { cls: 'knopf haupt', text: 'Hinzufügen', onclick: function () {
+          var t = text.value.trim(); if (!t) { text.focus(); return; }
+          ereignis('neu', { neueId: K.neueId(), text: t, datum: wahl.datum, block: wahl.block, ort: wahl.ort, wdh: wahl.wdh || undefined, oben: true });
+          hg.remove(); toast(wahl.datum && wahl.datum > heute() ? 'Hinzugefügt, unten unter «Geplant»' : 'Aufgabe hinzugefügt');
+        } })
+      ])]);
+    text.focus(); // direkt im Tipp-Ereignis, sonst öffnet iOS die Tastatur nicht
+  }
+  function wdhWahl(code, wenn) {
+    var w = K.wdhLesen(code) || { nachErledigt: false, einheit: '', anzahl: 1 };
+    var art = el('select', { cls: 'feld', 'aria-label': 'Wiederholung' });
+    [['', 'keine'], ['t', 'Tage'], ['w', 'Wochen'], ['m', 'Monate'], ['j', 'Jahre']].forEach(function (o) {
+      art.append(el('option', { value: o[0], text: o[0] ? 'alle … ' + o[1] : 'keine Wiederholung' }));
+    });
+    var zahl = el('input', { cls: 'feld', type: 'number', min: '1', max: '365', value: String(w.anzahl || 1), 'aria-label': 'Anzahl', inputmode: 'numeric' });
+    var nach = el('select', { cls: 'feld', 'aria-label': 'Bezug' });
+    nach.append(el('option', { value: '', text: 'fester Rhythmus' }), el('option', { value: 'n', text: 'ab dem Erledigen' }));
+    art.value = w.einheit || ''; nach.value = w.nachErledigt ? 'n' : '';
+    function neu() {
+      var c = art.value ? (nach.value ? 'n:' : '') + art.value + Math.max(1, Math.min(365, parseInt(zahl.value, 10) || 1)) : '';
+      zahl.classList.toggle('versteckt', !art.value); nach.classList.toggle('versteckt', !art.value);
+      info.textContent = c ? K.wdhText(c) : '';
+      wenn(c);
+    }
+    var info = el('div', { cls: 'mut klein-text' });
+    art.onchange = neu; zahl.oninput = neu; nach.onchange = neu;
+    var box = el('div', { cls: 'abschnitt' }, [el('div', { cls: 'zeile' }, [art]), el('div', { cls: 'zeile' }, [zahl, nach]), info]);
+    zahl.style.width = '90px'; nach.style.flex = '1';
+    setTimeout(function () { zahl.classList.toggle('versteckt', !art.value); nach.classList.toggle('versteckt', !art.value); info.textContent = code ? K.wdhText(code) : ''; }, 0);
+    return box;
+  }
+
+  // ---------- Liste zeichnen ----------
+  function filterPasst(a) {
+    var f = z.filter;
+    if (f === 'alle') return true;
+    if (f === 'heute') return a._heute;
+    if (f === 'neu') return a.frisch || a.neu;
+    if (f === 'frage') return !!a.frage;
+    if (f === 'laden') return (a._labels || []).indexOf('ladenhueter') >= 0;
+    if (f === 'schloss') return a.schloss;
+    if (f === 'prio') return !!a.prio;
+    if (f.indexOf('ort:') === 0) return (a.ort || []).indexOf(f.slice(4)) >= 0;
+    if (f.indexOf('kat:') === 0) return a.kat === f.slice(4);
+    return true;
+  }
+  function chips(m) {
+    var offen = m.aufgaben.filter(function (a) { return a.offen; });
+    var n = function (f) { var alt = z.filter; z.filter = f; var c = offen.filter(filterPasst).length; z.filter = alt; return c; };
+    var liste = [['alle', 'Alle'], ['prio', '🚩 Prio', 'c-prio'], ['heute', 'Heute'], ['neu', 'Neu', 'c-neu'], ['frage', 'Rückfrage', 'c-frage'], ['laden', 'Ladenhüter', 'c-laden'], ['schloss', '🔒 Gesperrt']];
+    K.ORTE.forEach(function (o) { liste.push(['ort:' + o, K.ORT_NAMEN[o]]); });
+    var kats = {}; offen.forEach(function (a) { if (a.kat) kats[a.kat] = 1; });
+    Object.keys(kats).sort().forEach(function (k) { liste.push(['kat:' + k, k]); });
+    var box = el('div', { cls: 'chips', role: 'toolbar', 'aria-label': 'Filter' });
+    liste.forEach(function (c) {
+      var anz = c[0] === 'alle' ? offen.length : n(c[0]);
+      if (c[0] !== 'alle' && c[0] !== 'heute' && !anz && z.filter !== c[0]) return;
+      box.append(el('button', { cls: 'chip ' + (c[2] || '') + (anz ? ' hat' : ''), 'aria-pressed': String(z.filter === c[0]),
+        onclick: function () { z.filter = z.filter === c[0] && c[0] !== 'alle' ? 'alle' : c[0]; speichern(); zeichnen(); } },
+      [c[1], el('span', { cls: 'zahl', text: String(anz) })]));
+    });
+    return box;
+  }
+  function fristTag(a) {
+    var t = heute();
+    if (a._block === 'geplant') {
+      return el('span', { cls: 'tag frist geplant', text: '📅 ' + (a._geplant === K.plusTage(t, 1) ? 'morgen, ' : '') + K.tagText(a._geplant, t) });
+    }
+    if (a.datum) {
+      var dran = a.datum <= K.plusTage(t, 1);
+      var text = a.datum < t ? 'überfällig ' + K.kurzDatum(a.datum) : a.datum === t ? 'heute' : a.datum === K.plusTage(t, 1) ? 'morgen' : K.kurzDatum(a.datum);
+      var art = /^(bis|Frist)/i.test(a.frist) || /\bbis\b/.test(a.frist) ? 'bis ' : '';
+      if (/geplant|Wunsch/.test(a.frist) && !art) text = '📅 ' + text; else text = (art ? '⏰ bis ' : '📅 ') + text.replace(/^bis /, '');
+      return el('span', { cls: 'tag frist' + (dran ? ' dran' : ''), text: text });
+    }
+    if (a.frist && !/^ohne (Datum|Eile)/.test(a.frist)) return el('span', { cls: 'tag frist', text: a.frist.length > 46 ? a.frist.slice(0, 44) + '…' : a.frist });
+    return null;
+  }
+  function aufgabeKarte(a, m, fett, ziehbar) {
+    var karte = el('div', { cls: 'aufgabe' + (fett ? ' fett' : '') + (a.prio ? ' prio' : '') + (a.schloss ? ' gesperrt' : '') + (a._lokal ? ' wartet' : ''), 'data-id': a.id });
+    var meta = el('div', { cls: 'meta' });
+    var ft = fristTag(a); if (ft) meta.append(ft);
+    if (a.frisch || a.neu) meta.append(el('span', { cls: 'tag neu', text: 'Neu' }));
+    if ((a._labels || []).indexOf('ladenhueter') >= 0) meta.append(el('span', { cls: 'tag laden', text: 'Ladenhüter' }));
+    if ((a._labels || []).indexOf('vermutlich-erledigt') >= 0) meta.append(el('span', { cls: 'tag', text: 'vermutlich erledigt' }));
+    if (a.frage) meta.append(el('span', { cls: 'tag frage', text: '❓ Rückfrage' }));
+    (a.ort || []).forEach(function (o) { meta.append(el('span', { cls: 'tag', text: K.ORT_NAMEN[o] || o })); });
+    if (a.kat) meta.append(el('span', { cls: 'tag', text: a.kat }));
+    if (a.wdh) meta.append(el('span', { cls: 'tag', text: '↻ ' + K.wdhText(a.wdh) }));
+    if ((a.links || []).length) meta.append(el('span', { cls: 'tag', text: '📎 ' + a.links.length }));
+    if (a.hinweis && !z.offen[a.id]) meta.append(el('span', { cls: 'tag', text: '💡 Hinweis' })); // ganz erst aufgeklappt
+    if (a._lokal) meta.append(el('span', { cls: 'tag wartet', text: z.offline ? 'nicht gesendet' : 'wird gesendet' }));
+    var zahlArtikel = a.typ ? m.artikel.filter(function (x) { return x.liste === (a.typ === 'einkauf' ? 'einkauf' : 'bestellung'); }).length : 0;
+    var offen = !!z.offen[a.id];
+    var titel = a.typ ? kurzTitel(a) + ' (' + zahlArtikel + ')' : kurzTitel(a);
+    var textBox = el('div', { cls: 'a-text', role: 'button', tabindex: '0', 'aria-expanded': String(offen),
+      onclick: function () { z.offen[a.id] = !z.offen[a.id]; zeichnen(); } },
+      [el('div', { cls: 'titel' }, [titel, !a.typ && (brauchtVolltext(a) || a.hinweis) ? el('span', { cls: 'mehr', text: offen ? ' ▴' : ' ▾' }) : null]),
+       offen && !a.typ && brauchtVolltext(a) ? volltext(a.text) : null,
+       offen && a.hinweis ? el('div', { cls: 'volltext' }, ['💡 ' + a.hinweis]) : null, meta]);
+    if (a.grund && (a._block === 'naechstes' || a._block === 'heute')) textBox.append(el('div', { cls: 'grund', text: a.grund }));
+    // Schloss und Griff klein unten rechts in der Zeile mit Datum/Ort: die Überschrift hat die ganze Breite
+    var aktionen = el('span', { cls: 'aktionen' });
+    if (!a.typ) aktionen.append(el('button', { cls: 'mini' + (a.schloss ? ' an' : ''), 'aria-pressed': String(!!a.schloss), 'aria-label': a.schloss ? 'Schloss lösen' : 'Sperren', text: a.schloss ? '🔒' : '🔓',
+      onclick: function (e) { e.stopPropagation(); schlossUmschalten(a); } }));
+    if (ziehbar) {
+      var griff = el('button', { cls: 'griff', 'aria-label': 'Verschieben', text: '≡', onclick: function (e) { e.stopPropagation(); } });
+      griff.addEventListener('pointerdown', function (e) { ziehStart(e, karte, a); });
+      aktionen.append(griff);
+    }
+    if (aktionen.childNodes.length) meta.append(aktionen);
+    var haupt = el('div', { cls: 'a-haupt' }, [
+      el('button', { cls: 'haken', 'aria-label': 'Erledigt: ' + a.text, onclick: function () { abhaken(a); } }, [el('span')]),
+      textBox
+    ]);
+    karte.append(haupt);
+    if (a.frage) karte.append(frageBox(a));
+    (m.kommentare[a.id] || []).forEach(function (k) {
+      karte.append(el('div', { cls: 'kommentar-wartet', text: (k.antwortAuf ? 'Deine Antwort' : 'Dein Kommentar') + ' (wartet auf Claude): ' + k.text }));
+    });
+    if (a.typ) karte.append(artikelListe(m, a.typ === 'einkauf' ? 'einkauf' : 'bestellung'));
+    if (z.offen[a.id]) karte.append(details(a, m));
+    return karte;
+  }
+  function frageBox(a) {
+    var feld = el('textarea', { cls: 'feld', rows: '2', placeholder: 'Deine Antwort', 'aria-label': 'Antwort' });
+    feld.value = z.entwuerfe['f' + a.id] || '';
+    feld.oninput = function () { z.entwuerfe['f' + a.id] = feld.value; speichern(); };
+    return el('div', { cls: 'frage-box' }, [
+      el('div', {}, [el('b', { text: 'Claude fragt: ' }), a.frage]), feld,
+      el('div', { cls: 'zeile ende' }, [el('button', { cls: 'knopf klein haupt', text: 'Antworten', onclick: function () {
+        var t = feld.value.trim(); if (!t) return;
+        delete z.entwuerfe['f' + a.id];
+        ereignis('kommentar', { id: a.id, text: t, antwortAuf: a.frage }, a);
+        toast('Antwort gespeichert, Claude übernimmt sie beim Aktualisieren');
+      } })])
+    ]);
+  }
+  function artikelListe(m, liste) {
+    var box = el('div', { cls: 'artikel-liste' });
+    var art = m.artikel.filter(function (x) { return x.liste === liste; });
+    var gruppen = {};
+    art.forEach(function (x) { var s = liste === 'bestellung' ? (x.shop || '') : ''; (gruppen[s] = gruppen[s] || []).push(x); });
+    Object.keys(gruppen).sort(function (x, y) { return (x === '') - (y === '') || x.localeCompare(y, 'de'); }).forEach(function (s) {
+      if (liste === 'bestellung') box.append(el('div', { cls: 'shop-kopf', text: s || 'Ohne Shop' }));
+      gruppen[s].forEach(function (x) {
+        box.append(el('div', { cls: 'artikel' }, [
+          el('button', { cls: 'haken', 'aria-label': 'Gekauft: ' + x.text, onclick: function () {
+            var e = ereignis('artikel_haken', { id: x.id });
+            z.gekauft.unshift({ text: x.text, liste: liste, shop: x.shop, am: Date.now() }); speichern();
+            toast('Abgehakt: ' + x.text, 'Rückgängig', function () {
+              if (!ausOutboxNehmen(e.cid)) ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: liste, text: x.text, shop: x.shop });
+              z.gekauft.shift(); speichern(); zeichnen();
+            });
+          } }, [el('span')]),
+          el('div', { cls: 'titel', text: x.text })
+        ]));
+      });
+    });
+    if (!art.length) box.append(el('div', { cls: 'mut klein-text', text: 'Noch leer.' }));
+    var feld = el('input', { cls: 'feld', placeholder: liste === 'einkauf' ? 'Artikel hinzufügen' : 'Was bestellen?', 'aria-label': 'Neuer Artikel', enterkeyhint: 'done', 'data-k': 'art-' + liste });
+    var shop = liste === 'bestellung' ? el('input', { cls: 'feld', placeholder: 'Shop (optional)', 'aria-label': 'Shop' }) : null;
+    function dazu() {
+      var t = feld.value.trim(); if (!t) return;
+      ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: liste, text: t, shop: shop ? shop.value.trim() : '' });
+      feld.value = ''; if (shop) shop.value = '';
+    }
+    feld.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); dazu(); } });
+    box.append(el('div', { cls: 'zeile', style: 'margin-top:6px' }, [feld, shop, el('button', { cls: 'knopf klein', text: '＋', 'aria-label': 'Hinzufügen', onclick: dazu })]));
+    if (shop) feld.style.flex = '2', shop.style.flex = '1';
+    else feld.style.flex = '1';
+    return box;
+  }
+  function details(a, m) {
+    var d = el('div', { cls: 'details' });
+    var t = heute(), es = m.einstellungen || {};
+    if (a.frist || (a.rest || []).length) d.append(el('div', { cls: 'mut klein-text', text: [a.frist].concat(a.rest || []).filter(Boolean).join(' · ') }));
+    // Kommentar
+    var kom = el('textarea', { cls: 'feld', rows: '2', placeholder: 'Kommentar an Claude (z. B. «erledigt», «Frist ist der 20.», «aufteilen»)', 'aria-label': 'Kommentar' });
+    kom.value = z.entwuerfe[a.id] || '';
+    kom.oninput = function () { z.entwuerfe[a.id] = kom.value; speichern(); };
+    d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Kommentar' }), kom,
+      el('div', { cls: 'zeile ende' }, [el('button', { cls: 'knopf klein haupt', text: 'Senden', onclick: function () {
+        var tx = kom.value.trim(); if (!tx) return;
+        delete z.entwuerfe[a.id];
+        ereignis('kommentar', { id: a.id, text: tx }, a);
+        toast('Kommentar gespeichert, Claude setzt ihn beim Aktualisieren um');
+      } })])]));
+    // Datum
+    var dz = el('div', { cls: 'zeile' }, [
+      el('button', { cls: 'knopf klein', text: '📅 ' + (a.datum ? K.chDatum(a.datum) : 'Kalender'), onclick: function () { kalenderBlatt(a); } }),
+      el('button', { cls: 'knopf klein', text: 'Morgen', onclick: function () { datumSetzen(a, K.plusTage(t, 1), 'naechstes', 'Morgen'); } }),
+      el('button', { cls: 'knopf klein', text: 'Nächste Woche', onclick: function () { datumSetzen(a, K.naechsterMontag(t), 'spaeter', 'Nächste Woche'); } })
+    ]);
+    if (es.besuchEnde && es.besuchEnde >= t) dz.append(el('button', { cls: 'knopf klein', text: 'Nach dem Besuch', onclick: function () { datumSetzen(a, K.plusTage(es.besuchEnde, 1), 'spaeter', 'Nach dem Besuch'); } }));
+    if (a.datum && a.datumQuelle === 'meta') dz.append(el('button', { cls: 'knopf klein', text: '✕ Datum', onclick: function () { datumSetzen(a, null, null, ''); } }));
+    d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Datum und Später' }), dz]));
+    // Ordnen (bei «Geplant» bestimmt das Datum die Reihenfolge)
+    var geplant = a._block === 'geplant';
+    var blockWahl = el('select', { cls: 'feld', 'aria-label': 'Block', style: 'flex:1;min-width:150px' });
+    K.BLOECKE.forEach(function (b) { blockWahl.append(el('option', { value: b, text: K.BLOCK_NAMEN[b] })); });
+    blockWahl.value = a._block;
+    blockWahl.onchange = function () { verschieben(a, blockWahl.value, 'oben', m); };
+    d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Ordnen' }), el('div', { cls: 'zeile' }, [
+      el('button', { cls: 'knopf klein' + (a.prio ? ' aktiv prio-knopf' : ''), text: a.prio ? '🚩 Prio' : '🏳 Prio', 'aria-pressed': String(!!a.prio), 'aria-label': a.prio ? 'Prio entfernen' : 'Als Prio markieren',
+        onclick: function () { ereignis('prio', { id: a.id, an: !a.prio }, a); toast(a.prio ? 'Prio entfernt' : 'Als Prio markiert (rot, Filter «🚩 Prio»)'); } }),
+      el('button', { cls: 'knopf klein' + (a.schloss ? ' aktiv' : ''), text: a.schloss ? '🔒 Gesperrt' : '🔓 Sperren', 'aria-pressed': String(!!a.schloss),
+        onclick: function () { schlossUmschalten(a); } }),
+      geplant ? null : el('button', { cls: 'knopf klein', text: '↑', 'aria-label': 'Nach oben', onclick: function () { verschieben(a, a._block, -1, m); } }),
+      geplant ? null : el('button', { cls: 'knopf klein', text: '↓', 'aria-label': 'Nach unten', onclick: function () { verschieben(a, a._block, 1, m); } }),
+      geplant ? null : blockWahl
+    ])]));
+    // Wiederholung
+    d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Wiederholung' }), wdhWahl(a.wdh || '', function (c) {
+      if ((c || null) === (a.wdh || null)) return;
+      clearTimeout(a._wdhUhr);
+      a._wdhUhr = setTimeout(function () { ereignis('wdh', { id: a.id, wdh: c || null }, a); toast(c ? 'Wiederholung: ' + K.wdhText(c) : 'Keine Wiederholung'); }, 700);
+    })]));
+    // Unterlagen
+    var links = el('div', { cls: 'links' });
+    (a.links || []).forEach(function (l) {
+      var url = K.sichereUrl(l.url); if (!url) return;
+      links.append(el('div', { cls: 'zeile' }, [el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: '📎 ' + l.titel, style: 'flex:1' }),
+        l.fest ? null : el('button', { cls: 'knopf klein', text: '✕', 'aria-label': 'Unterlage entfernen', onclick: function () { ereignis('unterlage_weg', { id: a.id, url: url }, a); } })]));
+    });
+    var lUrl = el('input', { cls: 'feld', type: 'url', placeholder: 'https://drive.google.com/…', 'aria-label': 'Link' });
+    var lTitel = el('input', { cls: 'feld', placeholder: 'Name, z. B. Begleitbrief', 'aria-label': 'Name des Links' });
+    d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Unterlagen' }), links, lUrl, el('div', { cls: 'zeile' }, [lTitel,
+      el('button', { cls: 'knopf klein', text: 'Hinzufügen', onclick: function () {
+        var u = K.sichereUrl(lUrl.value); if (!u) { toast('Bitte einen https-Link einfügen'); return; }
+        ereignis('unterlage', { id: a.id, url: u, titel: lTitel.value.trim() || 'Unterlage' }, a);
+      } })])]));
+    lTitel.style.flex = '1';
+    // Text ändern
+    var tf = el('textarea', { cls: 'feld', rows: '2', 'aria-label': 'Text der Aufgabe' }); tf.value = a.text;
+    d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Wortlaut ändern' }), tf, el('div', { cls: 'zeile ende' }, [
+      el('button', { cls: 'knopf klein', text: 'Speichern', onclick: function () { var v = tf.value.trim(); if (v && v !== a.text) { ereignis('text', { id: a.id, text: v }, a); toast('Gespeichert'); } } })])]));
+    return d;
+  }
+  function verschieben(a, block, wohin, m) {
+    var liste = (m.ansicht.bloecke[block] || []).map(function (x) { return x.id; }).filter(function (id) { return id !== a.id; });
+    var alt = (m.ansicht.bloecke[a._block] || []).map(function (x) { return x.id; });
+    var i;
+    if (wohin === 'oben') i = 0;
+    else { i = alt.indexOf(a.id) + wohin; if (block !== a._block) i = 0; }
+    i = Math.max(0, Math.min(liste.length, i));
+    if (block === a._block && i === alt.indexOf(a.id)) return;
+    liste.splice(i, 0, a.id);
+    ereignis('verschieben', { id: a.id, block: block, reihenfolge: liste }, a);
+    nachVerschieben(a);
+  }
+  function nachVerschieben(a) {
+    if (a.schloss) { toast('Verschoben (bleibt gesperrt)'); return; }
+    toast('Verschoben', '🔒 Sperren', function () { ereignis('schloss', { id: a.id, an: true }, a); }, 7);
+  }
+
+  // ---------- Ziehen ----------
+  var zieh = null;
+  function ziehStart(e, karte, a) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    var r = karte.getBoundingClientRect();
+    var platz = el('div', { cls: 'platzhalter' }); platz.style.height = r.height + 'px';
+    karte.parentNode.insertBefore(platz, karte);
+    karte.classList.add('zieht');
+    karte.style.left = r.left + 'px'; karte.style.top = r.top + 'px'; karte.style.width = r.width + 'px';
+    zieh = { karte: karte, a: a, platz: platz, dy: e.clientY - r.top, y: e.clientY, id: e.pointerId };
+    document.addEventListener('pointermove', ziehBewegen, { passive: false });
+    document.addEventListener('pointerup', ziehEnde);
+    document.addEventListener('pointercancel', ziehAbbruch);
+    rollen();
+  }
+  function ziehBewegen(e) {
+    if (!zieh || (zieh.id !== undefined && e.pointerId !== zieh.id)) return;
+    e.preventDefault();
+    zieh.y = e.clientY;
+    zieh.karte.style.top = (e.clientY - zieh.dy) + 'px';
+    var ziele = Array.prototype.slice.call(document.querySelectorAll('#bloecke section:not([data-block="geplant"]) .liste'));
+    var liste = null;
+    ziele.forEach(function (l) { var b = l.parentNode.getBoundingClientRect(); if (e.clientY >= b.top - 6 && e.clientY <= b.bottom + 6) liste = l; });
+    if (!liste) return;
+    var karten = Array.prototype.slice.call(liste.children).filter(function (c) { return c !== zieh.karte && c !== zieh.platz && c.classList.contains('aufgabe'); });
+    var vor = null;
+    for (var i = 0; i < karten.length; i++) { var b2 = karten[i].getBoundingClientRect(); if (e.clientY < b2.top + b2.height / 2) { vor = karten[i]; break; } }
+    if (vor) liste.insertBefore(zieh.platz, vor); else liste.append(zieh.platz);
+  }
+  function rollen() {
+    if (!zieh) return;
+    var h = window.innerHeight;
+    if (zieh.y < 90) window.scrollBy(0, -12); else if (zieh.y > h - 150) window.scrollBy(0, 12);
+    requestAnimationFrame(rollen);
+  }
+  function ziehLoesen() {
+    document.removeEventListener('pointermove', ziehBewegen);
+    document.removeEventListener('pointerup', ziehEnde);
+    document.removeEventListener('pointercancel', ziehAbbruch);
+  }
+  // vom System abgebrochen (Mitteilung, Geste): nichts verschieben
+  function ziehAbbruch() {
+    if (!zieh) return;
+    var zz = zieh; zieh = null; ziehLoesen();
+    zz.karte.classList.remove('zieht'); zz.karte.style.cssText = ''; zz.platz.remove();
+    zeichnen();
+  }
+  function ziehEnde(e) {
+    if (!zieh || (e && zieh.id !== undefined && e.pointerId !== zieh.id)) return;
+    var zz = zieh; zieh = null;
+    ziehLoesen();
+    var liste = zz.platz.parentNode;
+    var block = liste && liste.parentNode ? liste.parentNode.getAttribute('data-block') : null;
+    var reihe = [];
+    Array.prototype.forEach.call(liste ? liste.children : [], function (c) {
+      if (c === zz.platz) reihe.push(zz.a.id);
+      else if (c !== zz.karte && c.getAttribute('data-id')) reihe.push(c.getAttribute('data-id'));
+    });
+    zz.karte.classList.remove('zieht'); zz.karte.style.cssText = '';
+    var m = modell();
+    var alt = (m.ansicht.bloecke[zz.a._block] || []).map(function (x) { return x.id; });
+    zz.platz.remove();
+    if (!block || (block === zz.a._block && alt.join() === reihe.join())) { zeichnen(); return; }
+    ereignis('verschieben', { id: zz.a.id, block: block, reihenfolge: reihe }, zz.a);
+    nachVerschieben(zz.a);
+  }
+
+  // ---------- Ansichten ----------
+  function zeichneListe(box, m) {
+    var st = z.abzug || {};
+    // allgemeine Rückfragen
+    (st.rueckfragen || []).forEach(function (r, i) {
+      var schluessel = r.frage + (r.bezug ? ' (zu: ' + r.bezug + ')' : '');
+      var schon = m.antworten.some(function (x) { return x.antwortAuf === schluessel; });
+      if (schon) return;
+      var f = el('textarea', { cls: 'feld', rows: '2', placeholder: 'Deine Antwort', 'aria-label': 'Antwort' });
+      f.value = z.entwuerfe['r' + i] || ''; f.oninput = function () { z.entwuerfe['r' + i] = f.value; speichern(); };
+      box.append(el('div', { cls: 'hinweis-box' }, [el('div', {}, [el('b', { text: 'Claude fragt: ' }), r.frage]),
+        r.bezug ? el('div', { cls: 'mut klein-text', text: '«' + r.bezug + '»' }) : null, f,
+        el('div', { cls: 'zeile ende' }, [el('button', { cls: 'knopf klein haupt', text: 'Antworten', onclick: function () {
+          var t = f.value.trim(); if (!t) return; delete z.entwuerfe['r' + i];
+          ereignis('kommentar', { text: t, antwortAuf: r.frage + (r.bezug ? ' (zu: ' + r.bezug + ')' : '') });
+          toast('Antwort gespeichert');
+        } })])]));
+    });
+    m.antworten.forEach(function (k) { box.append(el('div', { cls: 'kommentar-wartet', text: 'Deine Antwort (wartet auf Claude): ' + k.text })); });
+    m.diktate.forEach(function (k) { box.append(el('div', { cls: 'kommentar-wartet', text: 'Dein Text (wartet auf Claude): ' + (k.text.length > 140 ? k.text.slice(0, 140) + '…' : k.text) })); });
+    if (st.zusammenfassung && st.letzterKiLauf && Date.now() - Date.parse(st.letzterKiLauf) < 12 * 3600000) {
+      box.append(el('div', { cls: 'hinweis-box info klein-text' }, [el('div', { text: 'Zuletzt (' + vorZeit(st.letzterKiLauf) + '): ' + st.zusammenfassung })]));
+    }
+    box.append(chips(m));
+    var bl = el('div', { id: 'bloecke', cls: 'block', style: 'gap:14px' });
+    var ziehbar = z.filter === 'alle';
+    var ersteFett = false, irgend = false;
+    K.BLOECKE.forEach(function (b) {
+      var auf = m.ansicht.bloecke[b].filter(filterPasst);
+      if (!auf.length && !ziehbar) return;
+      irgend = irgend || auf.length > 0;
+      var liste = el('div', { cls: 'liste' });
+      auf.forEach(function (a) {
+        var fett = !ersteFett && b !== 'spaeter'; if (fett) ersteFett = true;
+        liste.append(aufgabeKarte(a, m, fett, ziehbar));
+      });
+      if (!auf.length && b === 'heute') liste.append(el('div', { cls: 'leer-hinweis', text: 'Heute ist nichts fest fällig.' }));
+      bl.append(el('section', { cls: 'block' + (auf.length ? '' : ' leer'), 'data-block': b }, [
+        el('div', { cls: 'block-kopf' }, [el('h2', { text: K.BLOCK_NAMEN[b] }), el('span', { cls: 'zahl', text: String(auf.length) })]), liste]));
+    });
+    // ganz unten: erst an einem späteren Tag machbar (nach Datum, ohne Ziehen)
+    var geplant = m.ansicht.geplant.filter(filterPasst);
+    if (geplant.length) {
+      irgend = true;
+      var gl = el('div', { cls: 'liste' });
+      geplant.forEach(function (a) { gl.append(aufgabeKarte(a, m, false, false)); });
+      bl.append(el('section', { cls: 'block', 'data-block': 'geplant' }, [
+        el('div', { cls: 'block-kopf' }, [el('h2', { text: 'Geplant' }), el('span', { cls: 'zahl', text: String(geplant.length) })]),
+        el('div', { cls: 'mut klein-text block-info', text: 'Geht erst am genannten Tag, rutscht dann zu «Heute fällig».' }), gl]));
+    }
+    if (!irgend && z.filter !== 'alle') bl.append(el('div', { cls: 'leer-hinweis' }, ['Keine Aufgaben für diesen Filter. ',
+      el('button', { cls: 'knopf klein', text: 'Alle zeigen', onclick: function () { z.filter = 'alle'; zeichnen(); } })]));
+    box.append(bl);
+  }
+  function zeichneEinkauf(box, m) {
+    box.append(el('h2', { text: 'Einkaufsliste', style: 'margin:4px 2px 0;font-size:19px' }));
+    box.append(el('div', { cls: 'karte' }, [artikelListe(m, 'einkauf')]));
+    box.append(el('h2', { text: 'Bestellen & grössere Einkäufe', style: 'margin:8px 2px 0;font-size:19px' }));
+    box.append(el('div', { cls: 'mut klein-text', text: 'Zum Sammeln, nach Shop gruppiert. Claude ordnet beim Aktualisieren den Shop zu. Kaufen machst nur du.' }));
+    box.append(el('div', { cls: 'karte' }, [artikelListe(m, 'bestellung')]));
+    if (z.gekauft.length) {
+      box.append(el('h2', { text: 'Zuletzt abgehakt', style: 'margin:8px 2px 0;font-size:17px' }));
+      var k = el('div', { cls: 'karte', style: 'padding:0' });
+      z.gekauft.slice(0, 10).forEach(function (g, i) {
+        k.append(el('div', { cls: 'erledigt-zeile' }, [el('div', { cls: 't', text: g.text }),
+          el('button', { cls: 'knopf klein', text: 'Zurück', onclick: function () { ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: g.liste, text: g.text, shop: g.shop }); z.gekauft.splice(i, 1); speichern(); zeichnen(); } })]));
+      });
+      box.append(k);
+    }
+  }
+  function zeichneErledigt(box, m) {
+    box.append(el('h2', { text: 'Erledigt', style: 'margin:4px 2px 0;font-size:19px' }));
+    var liste = m.ansicht.erledigt;
+    if (!liste.length) { box.append(el('div', { cls: 'leer-hinweis', text: 'Noch nichts erledigt.' })); return; }
+    var k = el('div', { cls: 'karte', style: 'padding:0' });
+    liste.forEach(function (a) {
+      k.append(el('div', { cls: 'erledigt-zeile' }, [
+        el('div', { cls: 't' }, [el('div', { text: kurzTitel(a), style: 'text-decoration:line-through;color:var(--mut)' }),
+          el('div', { cls: 'mut klein-text', text: a.erledigtAm ? 'erledigt ' + K.chDatum(a.erledigtAm) : '' })]),
+        el('button', { cls: 'knopf klein', text: 'Rückgängig', onclick: function () { ereignis('unhaken', { id: a.id }, a); toast('Wieder offen'); } })
+      ]));
+    });
+    box.append(k);
+  }
+  function zeichneMehr(box, m) {
+    var es = m.einstellungen || {};
+    var tage = el('input', { cls: 'feld', type: 'number', min: '3', max: '365', value: String(es.ladenhueterTage || 30), inputmode: 'numeric', 'aria-label': 'Ladenhüter nach Tagen' });
+    tage.onchange = function () { ereignis('einstellung', { schluessel: 'ladenhueterTage', wert: tage.value }); toast('Gespeichert'); };
+    var besuch = el('input', { cls: 'feld', type: 'date', value: es.besuchEnde || '', 'aria-label': 'Nächster Besuch bis' });
+    besuch.onchange = function () { ereignis('einstellung', { schluessel: 'besuchEnde', wert: besuch.value }); toast('Gespeichert'); };
+    box.append(el('h2', { text: 'Einstellungen', style: 'margin:4px 2px 0;font-size:19px' }));
+    var stufe = el('span', { cls: 'schrift-wert', text: Math.round((z.schrift || 1) * 100) + ' %' });
+    function schriftAendern(d) {
+      var i = Math.max(0, Math.min(SCHRIFT.length - 1, SCHRIFT.indexOf(z.schrift || 1) + d));
+      z.schrift = SCHRIFT[i]; schriftAnwenden(); speichern(); stufe.textContent = Math.round(z.schrift * 100) + ' %';
+    }
+    box.append(el('div', { cls: 'karte' }, [el('div', { cls: 'einstellung' }, [
+      el('div', {}, [el('div', { text: 'Schriftgrösse der Liste' }), el('div', { cls: 'mut klein-text', text: 'Kleiner = mehr Aufgaben auf einmal (nur auf diesem Gerät)' })]),
+      el('div', { cls: 'zeile' }, [el('button', { cls: 'knopf klein', text: 'A−', 'aria-label': 'Schrift kleiner', onclick: function () { schriftAendern(-1); } }), stufe,
+        el('button', { cls: 'knopf klein', text: 'A+', 'aria-label': 'Schrift grösser', onclick: function () { schriftAendern(1); } })])])]));
+    box.append(el('div', { cls: 'karte' }, [
+      el('div', { cls: 'einstellung' }, [el('div', {}, [el('div', { text: 'Ladenhüter nach' }), el('div', { cls: 'mut klein-text', text: 'Tage ohne Fortschritt, bis das Label kommt' })]), tage]),
+      el('div', { cls: 'einstellung' }, [el('div', {}, [el('div', { text: 'Besuch bis' }), el('div', { cls: 'mut klein-text', text: 'für den Knopf «Nach dem Besuch»' })]), besuch])
+    ]));
+    var st = z.status || {}, ll = st.letzterLauf || {};
+    var zz = ll.zaehler || {};
+    box.append(el('h2', { text: 'Zentrale', style: 'margin:8px 2px 0;font-size:19px' }));
+    box.append(el('div', { cls: 'karte klein-text' }, [
+      el('div', { text: 'Zustand: ' + (st.zustand || 'unbekannt') + (st.text ? ' (' + st.text + ')' : '') }),
+      el('div', { text: 'Letzter Lauf: ' + (ll.ende ? vorZeit(ll.ende) + ', ' + (ll.modus || '') + ', ' + (zz.erledigt || 0) + ' erledigt, ' + (zz.neu || 0) + ' neu' : 'noch keiner') }),
+      el('div', { text: 'Zentrale zuletzt gesehen: ' + vorZeit(st.puls) }),
+      el('div', { text: 'Abzug erstellt: ' + vorZeit(z.abzug && z.abzug.erstellt) }),
+      el('div', { cls: 'mut', style: 'margin-top:8px', text: 'Im Chat (Claude, Antigravity, Codex) geht dasselbe mit «Aktualisiere meine To-do-Liste». Morgens um ca. 04:25 sortiert die Zentrale die Liste automatisch.' })
+    ]));
+    box.append(el('div', { cls: 'zeile' }, [
+      el('button', { cls: 'knopf', text: 'Neu laden', onclick: function () { laden(); } }),
+      el('button', { cls: 'knopf', text: 'Zwischenspeicher leeren', onclick: function () {
+        var weg = function () { try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ } location.reload(); };
+        if (z.outbox.length) bestaetigen(z.outbox.length + ' Änderungen sind noch nicht gesendet und gehen verloren. Trotzdem?', 'Ja, leeren', weg);
+        else weg();
+      } })
+    ]));
+    if (window.google && google.script && google.script.run) zeichneEinrichtung(box);
+    if (window.AufgabenApi && window.AufgabenApi.mehr) box.append(window.AufgabenApi.mehr(el, bestaetigen, toast));
+    box.append(el('div', { cls: 'mut klein-text', text: 'Version ' + VERSION }));
+  }
+  // Nur in der alten App (Google-Anmeldung): Link zur neuen App mit Schlüssel im #-Teil (geht nicht an einen Server)
+  function zeichneEinrichtung(box) {
+    var ziel = el('div', { cls: 'stapel' });
+    function zeigen(link) {
+      ziel.innerHTML = '';
+      var feld = el('input', { cls: 'feld', type: 'text', readonly: true, value: link, 'aria-label': 'Einrichtungslink', style: 'position:absolute;left:-9999px' });
+      ziel.append(el('a', { cls: 'knopf haupt', href: link, target: '_blank', rel: 'noopener noreferrer', text: 'Neue App öffnen →' }), feld,
+        el('button', { cls: 'knopf klein', text: 'Link kopieren', onclick: function () {
+          var fertig = function () { toast('Kopiert. Nicht weitergeben: der Link ist der Schlüssel.'); };
+          try { navigator.clipboard.writeText(link).then(fertig, function () { feld.select(); document.execCommand('copy'); fertig(); }); }
+          catch (e) { feld.select(); document.execCommand('copy'); fertig(); }
+        } }),
+        el('div', { cls: 'mut klein-text', text: 'Am iPhone in Safari öffnen, dann Teilen → «Zum Home-Bildschirm». Am Computer in Chrome öffnen und installieren.' }));
+    }
+    function holen(fn, knopf) {
+      knopf.disabled = true;
+      server(fn, []).then(function (r) { zeigen(r.link); }, function (e) { toast('Ging nicht: ' + ((e && e.message) || 'Fehler')); })
+        .then(function () { knopf.disabled = false; });
+    }
+    var los = el('button', { cls: 'knopf', text: 'Neue App einrichten', onclick: function () { holen('api_einrichtung', los); } });
+    var neu = el('button', { cls: 'knopf klein', text: 'Schlüssel austauschen', onclick: function () {
+      bestaetigen('Neuer Schlüssel: Alle eingerichteten Geräte verlieren den Zugang und müssen neu eingerichtet werden. Weiter?', 'Ja, austauschen', function () { holen('api_schluesselNeu', neu); });
+    } });
+    box.append(el('h2', { text: 'Neue App', style: 'margin:8px 2px 0;font-size:19px' }));
+    box.append(el('div', { cls: 'karte stapel' }, [
+      el('div', { cls: 'klein-text', text: 'Eigene Seite mit Symbol auf dem Home-Bildschirm und dunklem Balken oben. Der Knopf erstellt einen persönlichen Link (enthält den Schlüssel).' }),
+      el('div', { cls: 'zeile' }, [los, neu]), ziel]));
+  }
+
+  function zeichnen(erzwingen) {
+    var dyn = $('dyn'); if (!dyn) return;
+    var fokus = document.activeElement;
+    var fokusKey = fokus && dyn.contains(fokus) ? fokus.getAttribute('data-k') : null;
+    if (fokus && dyn.contains(fokus) && /INPUT|TEXTAREA|SELECT/.test(fokus.tagName) && !(erzwingen === true && fokusKey)) { renderWartet = true; zeichneStatus(); return; }
+    renderWartet = false;
+    var m = modell();
+    var y = window.scrollY;
+    dyn.innerHTML = '';
+    if (z.tab === 'liste') zeichneListe(dyn, m);
+    else if (z.tab === 'einkauf') zeichneEinkauf(dyn, m);
+    else if (z.tab === 'erledigt') zeichneErledigt(dyn, m);
+    else zeichneMehr(dyn, m);
+    $('kopf-liste').classList.toggle('versteckt', z.tab !== 'liste');
+    $('fab').classList.toggle('versteckt', z.tab !== 'liste');
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === z.tab)); });
+    var anz = m.artikel.filter(function (x) { return x.liste === 'einkauf'; }).length;
+    var badge = $('badge-einkauf'); badge.textContent = String(anz); badge.classList.toggle('versteckt', !anz);
+    var brief = $('briefing');
+    var b = z.briefing;
+    if (b && b.link && /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(b.link) && b.datum && K.tageZwischen(b.datum, heute()) <= 1) {
+      brief.href = b.link; brief.classList.remove('versteckt');
+    } else brief.classList.add('versteckt');
+    window.scrollTo(0, y);
+    if (fokusKey) { var f = dyn.querySelector('[data-k="' + fokusKey + '"]'); if (f) f.focus(); }
+    zeichneStatus();
+  }
+
+  function start() {
+    if (window.AufgabenApi && window.AufgabenApi.ohneZugang) return; // eigene Seite ohne Schlüssel: Hinweis statt App
+    ladenLokal(); schriftAnwenden();
+    if (!speicherGeht()) setTimeout(function () { toast('Achtung: Dieser Browser speichert nichts. Entwürfe und Offline-Änderungen gehen beim Schliessen verloren.', null, null, 12); }, 800);
+    var t = $('diktat');
+    t.value = z.entwurf || '';
+    t.addEventListener('input', function () { z.entwurf = t.value; speichern(); });
+    var mit = $('mit-akt'); mit.checked = z.nachAktualisieren !== false;
+    mit.onchange = function () { z.nachAktualisieren = mit.checked; speichern(); };
+    $('diktat-senden').onclick = function () {
+      var tx = t.value.trim(); if (!tx) { t.focus(); return; }
+      ereignis('diktat', { text: tx });
+      t.value = ''; z.entwurf = ''; speichern();
+      if (mit.checked && !aktualisierenWartet()) ereignis('aktualisieren', {});
+      toast(z.offline ? 'Offline gespeichert, wird gesendet, sobald Empfang da ist'
+        : mit.checked ? 'Gesendet, Claude arbeitet es gleich ein' : 'Gespeichert, Claude übernimmt es beim nächsten Aktualisieren');
+    };
+    $('akt-knopf').onclick = aktualisieren;
+    $('fab').onclick = neuBlatt;
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+      b.onclick = function () { z.tab = b.getAttribute('data-tab'); window.scrollTo(0, 0); zeichnen(); };
+    });
+    document.addEventListener('focusout', function () {
+      setTimeout(function () {
+        var f = document.activeElement, dyn = $('dyn');
+        if (f && dyn && dyn.contains(f) && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) return; // nur Feldwechsel: Eingaben nicht wegzeichnen
+        if (renderWartet) zeichnen();
+      }, 120);
+    });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { laden(); senden(); } else clearTimeout(pollUhr); });
+    window.addEventListener('online', function () { z.offline = false; senden(); laden(); });
+    window.addEventListener('offline', function () { z.offline = true; zeichneStatus(); });
+    zeichnen();
+    laden();
+    if (z.outbox.length) senden();
+    setInterval(zeichneStatus, 30000);
+  }
+  window.AufgabenApp = { zustand: z, modell: modell, laden: laden };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+</script>
+</body>
+</html>
