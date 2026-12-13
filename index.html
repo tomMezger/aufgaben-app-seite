@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Aufgaben">
 <meta name="color-scheme" content="dark">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <link rel="apple-touch-icon" sizes="180x180" href="symbole/symbol-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="symbole/symbol-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="symbole/symbol-192.png">
@@ -824,7 +824,7 @@ html,body{max-width:100%;overflow-x:hidden}
     var feld = document.activeElement;
     if (feld && /INPUT|TEXTAREA|SELECT/.test(feld.tagName)) return; // nicht mitten im Tippen
     fetch(location.pathname + location.search, { cache: 'reload' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-      var m = /var VERSION = '([^']+)'/.exec(t || '');
+      var m = /var VERSION = '(\d[\d.]*)'/.exec(t || ''); // nur Ziffern, damit diese Zeile sich nicht selbst findet
       if (!m || m[1] === app.version) return;
       var schon = ''; try { schon = sessionStorage.getItem('aufgaben-version-neu') || ''; } catch (e) { /* egal */ }
       if (schon === m[1]) return;
@@ -863,7 +863,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.5';
+  var VERSION = '1.6';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
