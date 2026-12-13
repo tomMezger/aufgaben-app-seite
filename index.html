@@ -31,8 +31,10 @@ html{min-height:100%}
 body{min-height:100vh;min-height:100lvh;box-sizing:border-box}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
-.wrap{max-width:720px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-left,0px)) 24px max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
-.kopf{display:flex;align-items:center;gap:10px}
+.wrap{max-width:720px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-left,0px)) 24px max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.kopf{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kopf>.knopf{flex:1 1 auto;white-space:nowrap}
+.nur-vorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
 .kopf h1{font-size:26px;margin:0;flex:1;letter-spacing:-.01em}
 .status{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .status .punkt{width:9px;height:9px;border-radius:50%;background:var(--ok);flex-shrink:0}
@@ -218,13 +220,15 @@ html,body{max-width:100%;overflow-x:hidden}
 <body>
 <div class="wrap">
   <div id="kopf-liste" class="stapel">
+    <h1 class="nur-vorlesen">Aufgaben</h1>
+    <!-- 13.12.2026 (Toms Wunsch): Titel weg, drei Knöpfe in einer Zeile, Nachrichtenfeld aufklappbar -->
     <div class="kopf">
-      <h1>Aufgaben</h1>
-      <button id="akt-knopf" class="knopf haupt">Aktualisieren</button>
+      <button id="akt-knopf" class="knopf haupt klein">Aktualisieren</button>
+      <button id="diktat-knopf" class="knopf klein" aria-expanded="false" aria-controls="diktat-box">✏️ Nachricht</button>
+      <a id="briefing" class="knopf klein versteckt" target="_blank" rel="noopener noreferrer">💬 Briefing</a>
     </div>
     <div id="status" class="status" aria-live="polite"></div>
-    <a id="briefing" class="knopf klein versteckt" target="_blank" rel="noopener noreferrer">💬 Briefing besprechen →</a>
-    <div class="karte diktat">
+    <div id="diktat-box" class="karte diktat versteckt">
       <textarea id="diktat" placeholder="Was gibt's Neues? Diktieren oder tippen: erledigt, neue Aufgaben, Änderungen …" aria-label="Nachricht an Claude"></textarea>
       <div class="zeile" style="margin-top:8px;justify-content:space-between">
         <label class="klein-text mut" style="display:flex;gap:6px;align-items:center;min-height:40px"><input type="checkbox" id="mit-akt" style="width:20px;height:20px"> gleich aktualisieren</label>
@@ -837,7 +841,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.3';
+  var VERSION = '1.4';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1782,13 +1786,21 @@ html,body{max-width:100%;overflow-x:hidden}
     if (!speicherGeht()) setTimeout(function () { toast('Achtung: Dieser Browser speichert nichts. Entwürfe und Offline-Änderungen gehen beim Schliessen verloren.', null, null, 12); }, 800);
     var t = $('diktat');
     t.value = z.entwurf || '';
+    var dBox = $('diktat-box'), dKnopf = $('diktat-knopf');
+    function diktatZeigen(auf) { dBox.classList.toggle('versteckt', !auf); dKnopf.setAttribute('aria-expanded', String(auf)); dKnopf.classList.toggle('aktiv', auf); }
+    dKnopf.onclick = function () {
+      var auf = dBox.classList.contains('versteckt');
+      diktatZeigen(auf);
+      if (auf) t.focus(); // direkt im Tipp-Ereignis, sonst öffnet iOS die Tastatur nicht
+    };
+    diktatZeigen(!!z.entwurf); // ungesendeter Entwurf: Feld offen lassen, damit er nicht vergessen geht
     t.addEventListener('input', function () { z.entwurf = t.value; speichern(); });
     var mit = $('mit-akt'); mit.checked = z.nachAktualisieren !== false;
     mit.onchange = function () { z.nachAktualisieren = mit.checked; speichern(); };
     $('diktat-senden').onclick = function () {
       var tx = t.value.trim(); if (!tx) { t.focus(); return; }
       ereignis('diktat', { text: tx });
-      t.value = ''; z.entwurf = ''; speichern();
+      t.value = ''; z.entwurf = ''; speichern(); t.blur(); diktatZeigen(false);
       if (mit.checked && !aktualisierenWartet()) ereignis('aktualisieren', {});
       toast(z.offline ? 'Offline gespeichert, wird gesendet, sobald Empfang da ist'
         : mit.checked ? 'Gesendet, Claude arbeitet es gleich ein' : 'Gespeichert, Claude übernimmt es beim nächsten Aktualisieren');
