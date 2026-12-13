@@ -31,7 +31,7 @@ html{min-height:100%}
 body{min-height:100vh;min-height:100lvh;box-sizing:border-box}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
-.wrap{max-width:720px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-left,0px)) 24px max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.wrap{max-width:720px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-left,0px)) 24px max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
 .kopf{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .kopf>.knopf{flex:1 1 auto;white-space:nowrap}
 .nur-vorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
@@ -58,6 +58,10 @@ button{cursor:pointer}
 .hinweis-box.info{background:var(--new-soft);border-color:#29436e}
 .zuletzt{width:100%;text-align:left;color:var(--fg);font-family:inherit;line-height:1.4;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .zuletzt .zuletzt-zu-text{font-size:13px;align-self:flex-end}
+/* 13.12.2026: «Stand vor …» klein im Aktualisieren-Knopf, «Zuletzt» neben der ersten Überschrift */
+#akt-knopf{flex-direction:column;gap:1px;line-height:1.15;padding-top:4px;padding-bottom:4px}
+.akt-stand{display:block;font-size:11px;font-weight:500;opacity:.75}
+.block-kopf .zuletzt-knopf{align-self:center}
 .zuletzt-knopf{margin-left:auto;background:none;border:0;padding:4px 0 4px 8px;color:var(--new);font:inherit;font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
@@ -209,7 +213,7 @@ html,body{max-width:100%;overflow-x:hidden}
 /* Schriftgrösse: Plus oben, Minus unten */
 .schrift-stapel{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0}
 /* Zum Neuladen nach unten ziehen */
-.zieh-laden{position:fixed;left:50%;top:calc(-48px + env(safe-area-inset-top,0px));width:40px;height:40px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);color:var(--mut);display:flex;align-items:center;justify-content:center;font-size:22px;z-index:80;transform:translate(-50%,0);transition:transform .2s ease;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none}
+.zieh-laden{position:fixed;left:50%;top:-64px;width:40px;height:40px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);color:var(--mut);display:flex;align-items:center;justify-content:center;font-size:22px;z-index:80;transform:translate(-50%,0);transition:transform .2s ease;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none}
 .zieh-laden span{display:block;line-height:1}
 .zieh-laden.bereit{color:var(--accent);border-color:var(--accent)}
 .zieh-laden.dreht span{animation:drehen .8s linear infinite}
@@ -863,7 +867,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.6';
+  var VERSION = '1.7';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1135,7 +1139,9 @@ html,body{max-width:100%;overflow-x:hidden}
     var s = $('status'); if (!s) return;
     s.innerHTML = '';
     var st = z.status || {};
-    var punkt = 'ok', text = '';
+    // 13.12.2026 (Toms Wunsch): Im Normalfall steht «Stand vor …» klein im Aktualisieren-Knopf und die
+    // Statuszeile bleibt weg (spart Höhe). Sie erscheint nur, wenn etwas los ist (läuft, wartet, Fehler, offline).
+    var punkt = 'ok', text = '', normal = false;
     var pulsAlt = st.puls ? (Date.now() - Date.parse(st.puls)) / 60000 : 999;
     if (z.offline) { punkt = 'offline'; text = 'Offline' + (z.outbox.length ? ', ' + z.outbox.length + ' Änderung(en) warten' : '') + ' – wird später gesendet'; }
     else if (z.outbox.length) { punkt = 'arbeitet'; text = z.outbox.length + ' Änderung(en) werden gesendet …'; }
@@ -1144,19 +1150,24 @@ html,body{max-width:100%;overflow-x:hidden}
       punkt = 'arbeitet';
       text = pulsAlt > 20 ? 'Auftrag wartet: Zentrale scheint aus, er bleibt liegen bis zum nächsten Lauf' : 'Auftrag ist da, die Zentrale startet gleich …';
     } else if (st.zustand === 'fehler') { punkt = 'fehler'; text = st.text || 'Fehler beim letzten Lauf'; }
-    else {
-      text = 'Stand ' + vorZeit(z.abzug && z.abzug.erstellt);
-      if (pulsAlt > 30 && st.puls) text += ' · Zentrale zuletzt ' + vorZeit(st.puls);
-    }
-    if (z.laedt) text += ' · lädt …';
-    s.append(el('span', { cls: 'punkt ' + punkt }), el('span', { text: text }));
-    var zl = zuletztInfo();
-    if (zl) s.append(el('button', { id: 'zuletzt-knopf', cls: 'zuletzt-knopf', 'aria-expanded': zl.offen ? 'true' : 'false', onclick: zuletztUmschalten, text: 'ⓘ Zuletzt ' + (zl.offen ? '▴' : '▾') }));
+    else if (pulsAlt > 30 && st.puls) { punkt = 'offline'; text = 'Zentrale zuletzt ' + vorZeit(st.puls); }
+    else normal = true;
+    if (!normal) s.append(el('span', { cls: 'punkt ' + punkt }), el('span', { text: text + (z.laedt ? ' · lädt …' : '') }));
+    s.classList.toggle('versteckt', normal);
     var k = $('akt-knopf');
     if (k) {
       var laeuft = aktualisierenWartet() || st.zustand === 'arbeitet';
-      k.disabled = laeuft; k.textContent = laeuft ? 'Läuft …' : 'Aktualisieren';
+      k.disabled = laeuft; k.innerHTML = '';
+      k.append(el('span', { text: laeuft ? 'Läuft …' : 'Aktualisieren' }));
+      var stand = z.laedt ? 'lädt …' : (z.abzug && z.abzug.erstellt ? 'Stand ' + vorZeit(z.abzug.erstellt) : '');
+      if (stand) k.append(el('span', { cls: 'akt-stand', text: stand }));
     }
+  }
+
+  // «ⓘ Zuletzt»-Knopf rechts neben der ersten Überschrift der Liste (13.12.2026, kein eigener Platz)
+  function zuletztKnopf() {
+    var zl = zuletztInfo(); if (!zl) return null;
+    return el('button', { id: 'zuletzt-knopf', cls: 'zuletzt-knopf', 'aria-expanded': zl.offen ? 'true' : 'false', onclick: zuletztUmschalten, text: 'ⓘ Zuletzt ' + (zl.offen ? '▴' : '▾') });
   }
 
   // ---------- Kalender ----------
@@ -1601,7 +1612,8 @@ html,body{max-width:100%;overflow-x:hidden}
     box.append(chips(m));
     var bl = el('div', { id: 'bloecke', cls: 'block', style: 'gap:14px' });
     var ziehbar = z.filter === 'alle';
-    var ersteFett = false, irgend = false;
+    var ersteFett = false, irgend = false, zkn = zuletztKnopf();
+    function kopfZeile(kinder) { if (zkn) { kinder.push(zkn); zkn = null; } return el('div', { cls: 'block-kopf' }, kinder); }
     K.BLOECKE.forEach(function (b) {
       var auf = m.ansicht.bloecke[b].filter(filterPasst);
       if (!auf.length && !ziehbar) return;
@@ -1613,7 +1625,7 @@ html,body{max-width:100%;overflow-x:hidden}
       });
       if (!auf.length && b === 'heute') liste.append(el('div', { cls: 'leer-hinweis', text: 'Heute ist nichts fest fällig.' }));
       bl.append(el('section', { cls: 'block' + (auf.length ? '' : ' leer'), 'data-block': b }, [
-        el('div', { cls: 'block-kopf' }, [el('h2', { text: K.BLOCK_NAMEN[b] }), el('span', { cls: 'zahl', text: String(auf.length) })]), liste]));
+        kopfZeile([el('h2', { text: K.BLOCK_NAMEN[b] }), el('span', { cls: 'zahl', text: String(auf.length) })]), liste]));
     });
     // ganz unten: erst an einem späteren Tag machbar (nach Datum, ohne Ziehen)
     var geplant = m.ansicht.geplant.filter(filterPasst);
@@ -1622,11 +1634,12 @@ html,body{max-width:100%;overflow-x:hidden}
       var gl = el('div', { cls: 'liste' });
       geplant.forEach(function (a) { gl.append(aufgabeKarte(a, m, false, false)); });
       bl.append(el('section', { cls: 'block', 'data-block': 'geplant' }, [
-        el('div', { cls: 'block-kopf' }, [el('h2', { text: 'Geplant' }), el('span', { cls: 'zahl', text: String(geplant.length) })]),
+        kopfZeile([el('h2', { text: 'Geplant' }), el('span', { cls: 'zahl', text: String(geplant.length) })]),
         el('div', { cls: 'mut klein-text block-info', text: 'Geht erst am genannten Tag, rutscht dann zu «Heute fällig».' }), gl]));
     }
     if (!irgend && z.filter !== 'alle') bl.append(el('div', { cls: 'leer-hinweis' }, ['Keine Aufgaben für diesen Filter. ',
       el('button', { cls: 'knopf klein', text: 'Alle zeigen', onclick: function () { z.filter = 'alle'; zeichnen(); } })]));
+    if (zkn) bl.prepend(el('div', { cls: 'block-kopf' }, [zkn])); // keine Überschrift da: Knopf trotzdem erreichbar
     box.append(bl);
   }
   function zeichneEinkauf(box, m) {
@@ -1788,7 +1801,8 @@ html,body{max-width:100%;overflow-x:hidden}
       if (zieh || window.scrollY > 0) { start = null; zurueck(); return; }
       weg = Math.max(0, (e.touches[0].clientY - start) * 0.5);
       anzeige.style.transition = 'none';
-      anzeige.style.transform = 'translate(-50%,' + Math.min(weg, 110) + 'px)';
+      // Ruhelage liegt ganz über dem Bildschirm; beim Ziehen um die Statusleisten-Höhe mehr herunter (13.12.2026)
+      anzeige.style.transform = 'translate(-50%,calc(env(safe-area-inset-top,0px) + ' + Math.min(weg, 110) + 'px))';
       pfeil.style.transform = 'rotate(' + (weg * 3) + 'deg)';
       anzeige.classList.toggle('bereit', weg >= SCHWELLE);
     }, { passive: true });
@@ -1796,7 +1810,7 @@ html,body{max-width:100%;overflow-x:hidden}
       if (start == null) return;
       start = null;
       if (weg < SCHWELLE) { zurueck(); return; }
-      anzeige.style.transition = ''; anzeige.style.transform = 'translate(-50%,80px)';
+      anzeige.style.transition = ''; anzeige.style.transform = 'translate(-50%,calc(env(safe-area-inset-top,0px) + 80px))';
       anzeige.classList.add('dreht');
       neuLaden().then(function () { anzeige.classList.remove('dreht'); zurueck(); });
     }
