@@ -193,6 +193,25 @@ html,body{max-width:100%;overflow-x:hidden}
 .zugang summary{color:var(--mut);cursor:pointer;min-height:40px;display:flex;align-items:center;justify-content:center}
 .ios-tipp{background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:10px;align-items:center}
 .ios-tipp span{flex:1}
+/* Rückmeldung beim Antippen (13.12.2026: vorher änderte sich nichts sichtbar) */
+.knopf,.chip,.info-knopf,.tabs button{transition:transform .08s ease,filter .08s ease,background-color .08s ease}
+.knopf:active:not(:disabled),.chip:active,.info-knopf:active{transform:scale(.95);filter:brightness(1.4)}
+.tabs button:active{transform:scale(.92)}
+/* ⓘ-Knopf mit Erklärblatt */
+.info-knopf{flex-shrink:0;width:26px;height:26px;min-width:26px;border-radius:50%;border:1px solid var(--mut);background:transparent;color:var(--mut);font-size:14px;font-weight:700;font-style:italic;font-family:Georgia,serif;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center;position:relative}
+.info-knopf::after{content:"";position:absolute;inset:-9px}
+.titel-info{display:flex;align-items:center;gap:8px}
+.knopf-info{display:inline-flex;align-items:center;gap:8px}
+.kopf .info-knopf{margin-left:-2px}
+.info-text{line-height:1.5;font-size:15px}
+/* Schriftgrösse: Plus oben, Minus unten */
+.schrift-stapel{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0}
+/* Zum Neuladen nach unten ziehen */
+.zieh-laden{position:fixed;left:50%;top:calc(-48px + env(safe-area-inset-top,0px));width:40px;height:40px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);color:var(--mut);display:flex;align-items:center;justify-content:center;font-size:22px;z-index:80;transform:translate(-50%,0);transition:transform .2s ease;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none}
+.zieh-laden span{display:block;line-height:1}
+.zieh-laden.bereit{color:var(--accent);border-color:var(--accent)}
+.zieh-laden.dreht span{animation:drehen .8s linear infinite}
+@keyframes drehen{to{transform:rotate(360deg)}}
 
 </style>
 </head>
@@ -779,7 +798,7 @@ html,body{max-width:100%;overflow-x:hidden}
   }
 
   // ---------- Teil unter «Mehr» ----------
-  function mehr(el, bestaetigen) {
+  function mehr(el, bestaetigen, toast, info) {
     return el('div', { cls: 'karte stapel' }, [
       el('div', { cls: 'klein-text', text: 'Verbindung: eingerichtet. Der Schlüssel ist nur auf diesem Gerät gespeichert.' }),
       el('div', { cls: 'zeile' }, [el('button', { cls: 'knopf klein', text: 'Von diesem Gerät abmelden', onclick: function () {
@@ -787,7 +806,7 @@ html,body{max-width:100%;overflow-x:hidden}
           try { localStorage.removeItem(ZUGANG); } catch (e) { /* egal */ }
           fragmentWeg(); location.reload();
         });
-      } })])]);
+      } }), info || null])]);
   }
 
   window.AufgabenApi = { rufe: rufe, mehr: mehr, ohneZugang: !zugang };
@@ -818,7 +837,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.2';
+  var VERSION = '1.3';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -876,9 +895,13 @@ html,body{max-width:100%;overflow-x:hidden}
         letzteLadung: z.letzteLadung, nachAktualisieren: z.nachAktualisieren, schrift: z.schrift }));
     } catch (e) { /* voll oder gesperrt */ }
   }
-  var SCHRIFT = [0.8, 0.88, 1, 1.12, 1.25];
+  // 5-%-Schritte von 80 bis 130 % (13.12.2026, Tom: alte Sprünge 88 → 100 % zu gross)
+  var SCHRIFT = [0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3];
   function schriftAnwenden() {
-    if (SCHRIFT.indexOf(z.schrift) < 0) z.schrift = 1;
+    if (SCHRIFT.indexOf(z.schrift) < 0) { // alte Stufen (z. B. 0.88) auf die nächste neue runden
+      var s = Number(z.schrift) || 1;
+      z.schrift = SCHRIFT.reduce(function (b, x) { return Math.abs(x - s) < Math.abs(b - s) ? x : b; }, 1);
+    }
     document.documentElement.style.setProperty('--s', String(z.schrift));
     document.documentElement.classList.toggle('kompakt', z.schrift < 1);
   }
@@ -971,12 +994,24 @@ html,body{max-width:100%;overflow-x:hidden}
       if (z.outbox.length && !z.offline) setTimeout(senden, 300);
     });
   }
+  // gibt ein Versprechen zurück: true = geladen, false = keine Verbindung (für «Neu laden» und Ziehen)
+  var ladeLauf = null;
   function laden() {
-    if (z.laedt) return;
+    if (ladeLauf) return ladeLauf;
     z.laedt = true; zeichneStatus();
-    server('api_laden', []).then(function (d) { z.offline = false; uebernehmen(d); })
-      .catch(function () { z.offline = true; zeichneStatus(); planen(); })
-      .then(function () { z.laedt = false; zeichneStatus(); });
+    ladeLauf = server('api_laden', []).then(function (d) { z.offline = false; uebernehmen(d); return true; })
+      .catch(function () { z.offline = true; zeichneStatus(); planen(); return false; })
+      .then(function (ok) { z.laedt = false; ladeLauf = null; zeichneStatus(); return ok; });
+    return ladeLauf;
+  }
+  // von Hand ausgelöst: mit Rückmeldung
+  function neuLaden(knopf) {
+    if (knopf) { knopf.disabled = true; knopf.textContent = 'Lädt …'; }
+    return laden().then(function (ok) {
+      if (knopf) { knopf.disabled = false; knopf.textContent = 'Neu laden'; }
+      toast(ok ? 'Neu geladen · Stand ' + vorZeit(z.abzug && z.abzug.erstellt) : 'Keine Verbindung zur Zentrale. Später nochmals versuchen.');
+      return ok;
+    });
   }
   function uebernehmen(d, ohneVoll) {
     if (!d) return;
@@ -1133,6 +1168,22 @@ html,body{max-width:100%;overflow-x:hidden}
     hg.append(b); document.body.append(hg);
     return hg;
   }
+  // Kleiner ⓘ-Knopf: erklärt eine Einstellung oder einen Knopf in einem Blatt (13.12.2026, Toms Wunsch)
+  function infoKnopf(titel, text) {
+    return el('button', { cls: 'info-knopf', type: 'button', text: 'i', 'aria-label': 'Was macht «' + titel + '»?', onclick: function (e) {
+      e.stopPropagation();
+      var hg = blatt(titel, [el('div', { cls: 'info-text', text: text }),
+        el('div', { cls: 'zeile ende' }, [el('button', { cls: 'knopf', text: 'Verstanden', onclick: function () { hg.remove(); } })])]);
+    } });
+  }
+  var INFO = {
+    aktualisieren: 'Schickt der Zentrale (deinem PC zuhause) den Auftrag, die Liste zu bearbeiten: Claude liest deine Nachrichten und Kommentare, hakt Erledigtes ab, legt Neues an und sortiert neu. Das dauert ein paar Minuten. Oben in der Statuszeile siehst du, wann es läuft und wann es fertig ist. Die Zentrale muss dafür eingeschaltet sein, sonst wartet der Auftrag.',
+    neuLaden: 'Holt den neusten Stand der Liste auf dieses Gerät. Es ändert nichts an der Liste und startet Claude nicht. Das passiert sonst auch von selbst etwa jede Minute. Schneller geht es so: auf der Seite ganz oben nach unten ziehen und loslassen.',
+    leeren: 'Löscht die Kopie der Liste, die auf diesem Gerät gespeichert ist, und lädt alles frisch. Nur nötig, wenn die Liste hier falsch oder veraltet aussieht. Die Liste selbst, die Anmeldung und die Schriftgrösse bleiben. Änderungen, die noch nicht gesendet sind, gingen verloren, darum fragt die App in dem Fall vorher.',
+    abmelden: 'Löscht den Schlüssel auf diesem Gerät. Danach zeigt die App hier nichts mehr, bis du sie mit dem Einrichtungslink aus der alten App neu verbindest. Sinnvoll, wenn du das Gerät weitergibst. Die Liste selbst bleibt unverändert.',
+    ladenhueter: 'Bleibt eine offene Aufgabe so viele Tage ohne Fortschritt liegen, bekommt sie das Label «Ladenhüter». So fällt auf, was schon lange herumliegt. Mit dem Filter «Ladenhüter» oben in der Liste siehst du alle auf einmal.',
+    besuch: 'Trag hier den letzten Tag eines Besuchs ein (zum Beispiel, wenn du verreist bist oder Besuch hast). Bis zu diesem Tag gibt es bei jeder Aufgabe unter «Datum und Später» zusätzlich den Knopf «Nach dem Besuch». Er verschiebt die Aufgabe auf den Tag danach. Ist das Feld leer oder der Tag vorbei, verschwindet der Knopf wieder.'
+  };
   function kalenderBlatt(a) {
     var hg = blatt('Datum wählen', [kalender(a.datum, function (d) { hg.remove(); datumSetzen(a, d, null, ''); }),
       el('div', { cls: 'zeile ende' }, [el('button', { cls: 'knopf klein', text: 'Abbrechen', onclick: function () { hg.remove(); } })])]);
@@ -1594,13 +1645,15 @@ html,body{max-width:100%;overflow-x:hidden}
       var i = Math.max(0, Math.min(SCHRIFT.length - 1, SCHRIFT.indexOf(z.schrift || 1) + d));
       z.schrift = SCHRIFT[i]; schriftAnwenden(); speichern(); stufe.textContent = Math.round(z.schrift * 100) + ' %';
     }
+    // Plus oben, Minus unten (13.12.2026, Toms Wunsch)
     box.append(el('div', { cls: 'karte' }, [el('div', { cls: 'einstellung' }, [
       el('div', {}, [el('div', { text: 'Schriftgrösse der Liste' }), el('div', { cls: 'mut klein-text', text: 'Kleiner = mehr Aufgaben auf einmal (nur auf diesem Gerät)' })]),
-      el('div', { cls: 'zeile' }, [el('button', { cls: 'knopf klein', text: 'A−', 'aria-label': 'Schrift kleiner', onclick: function () { schriftAendern(-1); } }), stufe,
-        el('button', { cls: 'knopf klein', text: 'A+', 'aria-label': 'Schrift grösser', onclick: function () { schriftAendern(1); } })])])]));
+      el('div', { cls: 'schrift-stapel' }, [el('button', { cls: 'knopf klein', text: 'A+', 'aria-label': 'Schrift grösser', onclick: function () { schriftAendern(1); } }), stufe,
+        el('button', { cls: 'knopf klein', text: 'A−', 'aria-label': 'Schrift kleiner', onclick: function () { schriftAendern(-1); } })])])]));
+    function titelMitInfo(titel, infoText) { return el('div', { cls: 'titel-info' }, [el('span', { text: titel }), infoKnopf(titel, infoText)]); }
     box.append(el('div', { cls: 'karte' }, [
-      el('div', { cls: 'einstellung' }, [el('div', {}, [el('div', { text: 'Ladenhüter nach' }), el('div', { cls: 'mut klein-text', text: 'Tage ohne Fortschritt, bis das Label kommt' })]), tage]),
-      el('div', { cls: 'einstellung' }, [el('div', {}, [el('div', { text: 'Besuch bis' }), el('div', { cls: 'mut klein-text', text: 'für den Knopf «Nach dem Besuch»' })]), besuch])
+      el('div', { cls: 'einstellung' }, [el('div', {}, [titelMitInfo('Ladenhüter nach', INFO.ladenhueter), el('div', { cls: 'mut klein-text', text: 'Tage ohne Fortschritt, bis das Label kommt' })]), tage]),
+      el('div', { cls: 'einstellung' }, [el('div', {}, [titelMitInfo('Besuch bis', INFO.besuch), el('div', { cls: 'mut klein-text', text: 'für den Knopf «Nach dem Besuch»' })]), besuch])
     ]));
     var st = z.status || {}, ll = st.letzterLauf || {};
     var zz = ll.zaehler || {};
@@ -1613,15 +1666,21 @@ html,body{max-width:100%;overflow-x:hidden}
       el('div', { cls: 'mut', style: 'margin-top:8px', text: 'Im Chat (Claude, Antigravity, Codex) geht dasselbe mit «Aktualisiere meine To-do-Liste». Morgens um ca. 04:25 sortiert die Zentrale die Liste automatisch.' })
     ]));
     box.append(el('div', { cls: 'zeile' }, [
-      el('button', { cls: 'knopf', text: 'Neu laden', onclick: function () { laden(); } }),
-      el('button', { cls: 'knopf', text: 'Zwischenspeicher leeren', onclick: function () {
-        var weg = function () { try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ } location.reload(); };
+      el('span', { cls: 'knopf-info' }, [el('button', { cls: 'knopf', text: 'Neu laden', onclick: function () { neuLaden(this); } }), infoKnopf('Neu laden', INFO.neuLaden)]),
+      el('span', { cls: 'knopf-info' }, [el('button', { cls: 'knopf', text: 'Zwischenspeicher leeren', onclick: function () {
+        var weg = function () {
+          try {
+            localStorage.setItem(SPEICHER, JSON.stringify({ schrift: z.schrift })); // Schriftgrösse behalten, Rest weg
+            sessionStorage.setItem(SPEICHER + '-geleert', '1');
+          } catch (e) { /* egal */ }
+          location.reload();
+        };
         if (z.outbox.length) bestaetigen(z.outbox.length + ' Änderungen sind noch nicht gesendet und gehen verloren. Trotzdem?', 'Ja, leeren', weg);
         else weg();
-      } })
+      } }), infoKnopf('Zwischenspeicher leeren', INFO.leeren)])
     ]));
     if (window.google && google.script && google.script.run) zeichneEinrichtung(box);
-    if (window.AufgabenApi && window.AufgabenApi.mehr) box.append(window.AufgabenApi.mehr(el, bestaetigen, toast));
+    if (window.AufgabenApi && window.AufgabenApi.mehr) box.append(window.AufgabenApi.mehr(el, bestaetigen, toast, infoKnopf('Von diesem Gerät abmelden', INFO.abmelden)));
     box.append(el('div', { cls: 'mut klein-text', text: 'Version ' + VERSION }));
   }
   // Nur in der alten App (Google-Anmeldung): Link zur neuen App mit Schlüssel im #-Teil (geht nicht an einen Server)
@@ -1681,6 +1740,42 @@ html,body{max-width:100%;overflow-x:hidden}
     zeichneStatus();
   }
 
+  // ---------- Zum Neuladen nach unten ziehen (13.12.2026, Toms Wunsch) ----------
+  // Die Home-Bildschirm-App am iPhone hat das nicht von selbst. Nur ganz oben auf der Seite, nicht beim
+  // Umsortieren, nicht in Eingabefeldern und nicht, wenn ein Blatt offen ist.
+  function ziehenZumLaden() {
+    var pfeil = el('span', { text: '↻' });
+    var anzeige = el('div', { cls: 'zieh-laden', 'aria-hidden': 'true' }, [pfeil]);
+    document.body.append(anzeige);
+    var SCHWELLE = 70, start = null, weg = 0;
+    function zurueck() { anzeige.style.transition = ''; anzeige.style.transform = ''; pfeil.style.transform = ''; anzeige.classList.remove('bereit'); }
+    document.addEventListener('touchstart', function (e) {
+      start = null;
+      if (e.touches.length !== 1 || window.scrollY > 0 || zieh || ladeLauf || document.querySelector('.blatt-hg')) return;
+      if (e.target.closest && e.target.closest('input,textarea,select,.griff,.chips')) return;
+      start = e.touches[0].clientY; weg = 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (start == null) return;
+      if (zieh || window.scrollY > 0) { start = null; zurueck(); return; }
+      weg = Math.max(0, (e.touches[0].clientY - start) * 0.5);
+      anzeige.style.transition = 'none';
+      anzeige.style.transform = 'translate(-50%,' + Math.min(weg, 110) + 'px)';
+      pfeil.style.transform = 'rotate(' + (weg * 3) + 'deg)';
+      anzeige.classList.toggle('bereit', weg >= SCHWELLE);
+    }, { passive: true });
+    function ende() {
+      if (start == null) return;
+      start = null;
+      if (weg < SCHWELLE) { zurueck(); return; }
+      anzeige.style.transition = ''; anzeige.style.transform = 'translate(-50%,80px)';
+      anzeige.classList.add('dreht');
+      neuLaden().then(function () { anzeige.classList.remove('dreht'); zurueck(); });
+    }
+    document.addEventListener('touchend', ende);
+    document.addEventListener('touchcancel', function () { start = null; zurueck(); });
+  }
+
   function start() {
     if (window.AufgabenApi && window.AufgabenApi.ohneZugang) return; // eigene Seite ohne Schlüssel: Hinweis statt App
     ladenLokal(); schriftAnwenden();
@@ -1699,6 +1794,16 @@ html,body{max-width:100%;overflow-x:hidden}
         : mit.checked ? 'Gesendet, Claude arbeitet es gleich ein' : 'Gespeichert, Claude übernimmt es beim nächsten Aktualisieren');
     };
     $('akt-knopf').onclick = aktualisieren;
+    $('akt-knopf').after(infoKnopf('Aktualisieren', INFO.aktualisieren));
+    // iOS zeigt :active (Rückmeldung beim Antippen) nur mit einem touchstart-Empfänger
+    document.addEventListener('touchstart', function () {}, { passive: true });
+    ziehenZumLaden();
+    try {
+      if (sessionStorage.getItem(SPEICHER + '-geleert')) {
+        sessionStorage.removeItem(SPEICHER + '-geleert');
+        setTimeout(function () { toast('Zwischenspeicher geleert, Liste wird frisch geladen'); }, 300);
+      }
+    } catch (e) { /* egal */ }
     $('fab').onclick = neuBlatt;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
       b.onclick = function () { z.tab = b.getAttribute('data-tab'); window.scrollTo(0, 0); zeichnen(); };
