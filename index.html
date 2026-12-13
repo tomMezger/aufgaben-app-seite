@@ -815,6 +815,28 @@ html,body{max-width:100%;overflow-x:hidden}
 
   window.AufgabenApi = { rufe: rufe, mehr: mehr, ohneZugang: !zugang };
 
+  // ---------- Neue Version selbst erkennen (13.12.2026) ----------
+  // Das iPhone hält die Seite zwischengespeichert (GitHub Pages: 10 Min., iOS teils länger). Beim Öffnen und beim
+  // Zurückkehren in die App die Seite am Server prüfen; ist dort eine andere Version, frisch laden.
+  // Höchstens ein Neuladen pro Version und Sitzung, damit nichts im Kreis läuft.
+  function versionPruefen() {
+    var app = window.AufgabenApp; if (!app || !app.version || !window.fetch) return;
+    var feld = document.activeElement;
+    if (feld && /INPUT|TEXTAREA|SELECT/.test(feld.tagName)) return; // nicht mitten im Tippen
+    fetch(location.pathname + location.search, { cache: 'reload' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var m = /var VERSION = '([^']+)'/.exec(t || '');
+      if (!m || m[1] === app.version) return;
+      var schon = ''; try { schon = sessionStorage.getItem('aufgaben-version-neu') || ''; } catch (e) { /* egal */ }
+      if (schon === m[1]) return;
+      try { sessionStorage.setItem('aufgaben-version-neu', m[1]); } catch (e) { /* egal */ }
+      location.reload();
+    }).catch(function () { /* offline: später */ });
+  }
+  if (zugang) {
+    setTimeout(versionPruefen, 1500);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(versionPruefen, 500); });
+  }
+
   if (!zugang) {
     // Seite ohne Schlüssel: nur der Hinweis, die App startet nicht
     Array.prototype.forEach.call(document.body.children, function (c) { if (c.tagName !== 'SCRIPT') c.style.display = 'none'; });
@@ -841,7 +863,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.4';
+  var VERSION = '1.5';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1677,7 +1699,9 @@ html,body{max-width:100%;overflow-x:hidden}
             localStorage.setItem(SPEICHER, JSON.stringify({ schrift: z.schrift })); // Schriftgrösse behalten, Rest weg
             sessionStorage.setItem(SPEICHER + '-geleert', '1');
           } catch (e) { /* egal */ }
-          location.reload();
+          // auch die Seite selbst frisch holen (sonst bleibt am iPhone u. U. die alte Version im Zwischenspeicher)
+          var neu = function () { location.reload(); };
+          try { fetch(location.href.split('#')[0], { cache: 'reload' }).then(neu, neu); } catch (e) { neu(); }
         };
         if (z.outbox.length) bestaetigen(z.outbox.length + ' Änderungen sind noch nicht gesendet und gehen verloren. Trotzdem?', 'Ja, leeren', weg);
         else weg();
@@ -1835,7 +1859,7 @@ html,body{max-width:100%;overflow-x:hidden}
     if (z.outbox.length) senden();
     setInterval(zeichneStatus, 30000);
   }
-  window.AufgabenApp = { zustand: z, modell: modell, laden: laden };
+  window.AufgabenApp = { zustand: z, modell: modell, laden: laden, version: VERSION };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
