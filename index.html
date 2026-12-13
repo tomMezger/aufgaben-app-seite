@@ -51,6 +51,9 @@ button{cursor:pointer}
 .klein-text{font-size:13px}
 .hinweis-box{background:var(--warn-soft);border:1px solid #5a4a22;border-radius:12px;padding:10px 12px;font-size:14px;display:flex;flex-direction:column;gap:8px}
 .hinweis-box.info{background:var(--new-soft);border-color:#29436e}
+.zuletzt{width:100%;text-align:left;color:var(--fg);font-family:inherit;line-height:1.4;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.zuletzt .zuletzt-zu-text{font-size:13px;align-self:flex-end}
+.zuletzt.zu{padding:6px 12px;color:var(--mut);background:transparent;font-size:13px}
 .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex-shrink:0;border:1px solid var(--line);background:var(--surface);color:var(--mut);border-radius:99px;padding:7px 13px;font-size:14px;font-weight:500;min-height:36px;white-space:nowrap}
@@ -1491,7 +1494,19 @@ html,body{max-width:100%;overflow-x:hidden}
     m.antworten.forEach(function (k) { box.append(el('div', { cls: 'kommentar-wartet', text: 'Deine Antwort (wartet auf Claude): ' + k.text })); });
     m.diktate.forEach(function (k) { box.append(el('div', { cls: 'kommentar-wartet', text: 'Dein Text (wartet auf Claude): ' + (k.text.length > 140 ? k.text.slice(0, 140) + '…' : k.text) })); });
     if (st.zusammenfassung && st.letzterKiLauf && Date.now() - Date.parse(st.letzterKiLauf) < 12 * 3600000) {
-      box.append(el('div', { cls: 'hinweis-box info klein-text' }, [el('div', { text: 'Zuletzt (' + vorZeit(st.letzterKiLauf) + '): ' + st.zusammenfassung })]));
+      // Ein-/ausklappbar; zugeklappt bleibt es bis zur nächsten Zusammenfassung (13.12.2026, Toms Wunsch)
+      var zuKey = 'aufgaben-zuletzt-zu', zu = false;
+      try { zu = localStorage.getItem(zuKey) === st.letzterKiLauf; } catch (e) { /* egal */ }
+      var zuletztKopf = 'Zuletzt (' + vorZeit(st.letzterKiLauf) + ')';
+      box.append(el('button', {
+        id: 'zuletzt', cls: 'hinweis-box info klein-text zuletzt' + (zu ? ' zu' : ''), 'aria-expanded': zu ? 'false' : 'true',
+        onclick: function () {
+          try { if (zu) localStorage.removeItem(zuKey); else localStorage.setItem(zuKey, st.letzterKiLauf); } catch (e) { /* egal */ }
+          zeichnen();
+        }
+      }, zu
+        ? [el('span', { text: zuletztKopf + ' · antippen zum Anzeigen ▾' })]
+        : [el('span', { text: zuletztKopf + ': ' + st.zusammenfassung }), el('span', { cls: 'mut zuletzt-zu-text', text: 'Ausblenden ▴' })]));
     }
     box.append(chips(m));
     var bl = el('div', { id: 'bloecke', cls: 'block', style: 'gap:14px' });
