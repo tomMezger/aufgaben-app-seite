@@ -53,7 +53,7 @@ button{cursor:pointer}
 .hinweis-box.info{background:var(--new-soft);border-color:#29436e}
 .zuletzt{width:100%;text-align:left;color:var(--fg);font-family:inherit;line-height:1.4;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .zuletzt .zuletzt-zu-text{font-size:13px;align-self:flex-end}
-.zuletzt.zu{padding:6px 12px;color:var(--mut);background:transparent;font-size:13px}
+.zuletzt-knopf{margin-left:auto;background:none;border:0;padding:4px 0 4px 8px;color:var(--new);font:inherit;font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex-shrink:0;border:1px solid var(--line);background:var(--surface);color:var(--mut);border-radius:99px;padding:7px 13px;font-size:14px;font-weight:500;min-height:36px;white-space:nowrap}
@@ -1048,6 +1048,24 @@ html,body{max-width:100%;overflow-x:hidden}
     toast(z.offline ? 'Offline gespeichert, wird gesendet, sobald Empfang da ist' : 'Auftrag an die Zentrale geschickt');
   }
 
+  // ---------- Zusammenfassung «Zuletzt» (13.12.2026, Toms Wunsch) ----------
+  // Knopf in der Statuszeile (kein eigener Platz). Frische Zusammenfassung (< 12 Std.) ist offen, bis Tom sie zuklappt;
+  // ältere bleibt per Knopf erreichbar. Gemerkt wird pro Zusammenfassung («auf:»/«zu:» + Zeitpunkt).
+  var ZULETZT_KEY = 'aufgaben-zuletzt-zu';
+  function zuletztInfo() {
+    var a = z.abzug || {};
+    if (!a.zusammenfassung || !a.letzterKiLauf) return null;
+    var w = ''; try { w = localStorage.getItem(ZULETZT_KEY) || ''; } catch (e) { /* egal */ }
+    var frisch = Date.now() - Date.parse(a.letzterKiLauf) < 12 * 3600000;
+    var zu = w === 'zu:' + a.letzterKiLauf || w === a.letzterKiLauf;
+    return { offen: w === 'auf:' + a.letzterKiLauf || (frisch && !zu) };
+  }
+  function zuletztUmschalten() {
+    var zl = zuletztInfo(); if (!zl) return;
+    try { localStorage.setItem(ZULETZT_KEY, (zl.offen ? 'zu:' : 'auf:') + z.abzug.letzterKiLauf); } catch (e) { /* egal */ }
+    zeichnen();
+  }
+
   // ---------- Status ----------
   function zeichneStatus() {
     var s = $('status'); if (!s) return;
@@ -1068,6 +1086,8 @@ html,body{max-width:100%;overflow-x:hidden}
     }
     if (z.laedt) text += ' · lädt …';
     s.append(el('span', { cls: 'punkt ' + punkt }), el('span', { text: text }));
+    var zl = zuletztInfo();
+    if (zl) s.append(el('button', { id: 'zuletzt-knopf', cls: 'zuletzt-knopf', 'aria-expanded': zl.offen ? 'true' : 'false', onclick: zuletztUmschalten, text: 'ⓘ Zuletzt ' + (zl.offen ? '▴' : '▾') }));
     var k = $('akt-knopf');
     if (k) {
       var laeuft = aktualisierenWartet() || st.zustand === 'arbeitet';
@@ -1493,20 +1513,10 @@ html,body{max-width:100%;overflow-x:hidden}
     });
     m.antworten.forEach(function (k) { box.append(el('div', { cls: 'kommentar-wartet', text: 'Deine Antwort (wartet auf Claude): ' + k.text })); });
     m.diktate.forEach(function (k) { box.append(el('div', { cls: 'kommentar-wartet', text: 'Dein Text (wartet auf Claude): ' + (k.text.length > 140 ? k.text.slice(0, 140) + '…' : k.text) })); });
-    if (st.zusammenfassung && st.letzterKiLauf && Date.now() - Date.parse(st.letzterKiLauf) < 12 * 3600000) {
-      // Ein-/ausklappbar; zugeklappt bleibt es bis zur nächsten Zusammenfassung (13.12.2026, Toms Wunsch)
-      var zuKey = 'aufgaben-zuletzt-zu', zu = false;
-      try { zu = localStorage.getItem(zuKey) === st.letzterKiLauf; } catch (e) { /* egal */ }
-      var zuletztKopf = 'Zuletzt (' + vorZeit(st.letzterKiLauf) + ')';
-      box.append(el('button', {
-        id: 'zuletzt', cls: 'hinweis-box info klein-text zuletzt' + (zu ? ' zu' : ''), 'aria-expanded': zu ? 'false' : 'true',
-        onclick: function () {
-          try { if (zu) localStorage.removeItem(zuKey); else localStorage.setItem(zuKey, st.letzterKiLauf); } catch (e) { /* egal */ }
-          zeichnen();
-        }
-      }, zu
-        ? [el('span', { text: zuletztKopf + ' · antippen zum Anzeigen ▾' })]
-        : [el('span', { text: zuletztKopf + ': ' + st.zusammenfassung }), el('span', { cls: 'mut zuletzt-zu-text', text: 'Ausblenden ▴' })]));
+    var zl = zuletztInfo();
+    if (zl && zl.offen) {
+      box.append(el('button', { id: 'zuletzt', cls: 'hinweis-box info klein-text zuletzt', 'aria-expanded': 'true', onclick: zuletztUmschalten },
+        [el('span', { text: 'Zuletzt (' + vorZeit(st.letzterKiLauf) + '): ' + st.zusammenfassung }), el('span', { cls: 'mut zuletzt-zu-text', text: 'Ausblenden ▴' })]));
     }
     box.append(chips(m));
     var bl = el('div', { id: 'bloecke', cls: 'block', style: 'gap:14px' });
