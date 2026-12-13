@@ -26,6 +26,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f);font-size:16px;line-height:1.4}
 body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+/* iOS-Home-Bildschirm-App: auf kurzen Seiten (z. B. Einkauf) rutschte die Leiste unten nach oben; Seite immer mindestens bildschirmhoch (13.12.2026) */
+html{min-height:100%}
+body{min-height:100vh;min-height:100lvh;box-sizing:border-box}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 .wrap{max-width:720px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-left,0px)) 24px max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
