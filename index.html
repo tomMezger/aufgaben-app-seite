@@ -229,7 +229,8 @@ html,body{max-width:100%;overflow-x:hidden}
     <div class="kopf">
       <button id="akt-knopf" class="knopf haupt klein">Aktualisieren</button>
       <button id="diktat-knopf" class="knopf klein" aria-expanded="false" aria-controls="diktat-box">✏️ Nachricht</button>
-      <a id="briefing" class="knopf klein versteckt" target="_blank" rel="noopener noreferrer">💬 Briefing</a>
+      <!-- 14.12.2026 (Toms Wunsch): «Briefing» ersetzt durch «Chat»: startet auf Abruf einen frischen Claude-Chat -->
+      <button id="chat-knopf" class="knopf klein">💬 Chat</button>
     </div>
     <div id="status" class="status" aria-live="polite"></div>
     <div id="diktat-box" class="karte diktat versteckt">
@@ -1069,10 +1070,61 @@ html,body{max-width:100%;overflow-x:hidden}
       el('button', { cls: 'knopf', text: 'Abbrechen', onclick: function () { hg.remove(); } }),
       el('button', { cls: 'knopf haupt', text: jaText, onclick: function () { hg.remove(); wennJa(); } })])]);
   }
+  // ---------- Chat auf Abruf (14.12.2026, Toms Wunsch, ersetzt den Briefing-Knopf) ----------
+  // Der Knopf schickt ein Ereignis «chat». Der Wächter der Zentrale startet dann einen frischen Claude-Chat
+  // mit Fernsteuerung; dieser schreibt seinen Link mit der Nummer der Anfrage nach briefing.json.
+  function chatLink() {
+    var b = z.briefing;
+    if (!b || !b.link || !/^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(b.link) || !b.seq || !b.seit) return null;
+    if (Date.now() - Date.parse(b.seit) > 18 * 3600000) return null; // alte Chats beendet der Morgen
+    return b;
+  }
+  function chatWartet() {
+    var st = z.status || {}, c = st.chat || {};
+    var bis = st.chatBis || 0, link = chatLink();
+    if (offeneEvents().some(function (e) { return e.typ === 'chat' && !(e.seq && e.seq <= bis); })) return true;
+    // angenommen, aber der Chat hat seinen Link noch nicht abgelegt (höchstens 10 Min. warten)
+    var fertig = link && link.seq >= c.seq && Date.parse(link.seit) > Date.parse(c.seit) - 60000;
+    return c.zustand === 'startet' && !fertig && Date.now() - Date.parse(c.seit) < 10 * 60000;
+  }
+  function chatStarten() {
+    if (chatWartet()) { toast('Chat startet schon, gleich bereit'); return; }
+    z.chatAngefragt = Date.now();
+    ereignis('chat', {});
+    toast(z.offline ? 'Offline gespeichert, der Chat startet, sobald Empfang da ist' : 'Chat wird gestartet, in etwa 1–2 Minuten bereit');
+  }
+  function chatKnopfZeichnen() {
+    var k = $('chat-knopf'); if (!k) return;
+    var wartet = chatWartet(), link = chatLink(), c = (z.status && z.status.chat) || {};
+    k.classList.toggle('aktiv', !wartet && !!link);
+    k.textContent = wartet ? '⏳ Chat startet …' : '💬 Chat';
+    // Bereit geworden, während Tom wartet: einmal melden (Tippen auf den Toast-Knopf öffnet ihn).
+    // Zählt nur ein Chat oder Fehler nach dem Antippen (30 s Spielraum für abweichende Uhren).
+    var seit = z.chatAngefragt ? z.chatAngefragt - 30000 : 0;
+    if (seit && Date.now() - seit > 20 * 60000) z.chatAngefragt = 0;
+    else if (seit && !wartet && link && Date.parse(link.seit) > seit) {
+      z.chatAngefragt = 0;
+      toast('Chat ist bereit', 'Öffnen', function () { window.open(link.link, '_blank', 'noopener'); }, 20);
+    } else if (seit && !wartet && c.zustand === 'fehler' && Date.parse(c.seit) > seit) {
+      z.chatAngefragt = 0;
+      toast('Chat konnte nicht starten: ' + (c.text || 'unbekannter Fehler'), null, null, 12);
+    }
+  }
+  function chatKnopf() {
+    if (chatWartet()) { toast('Chat startet, gleich bereit'); return; }
+    var link = chatLink();
+    if (!link) { chatStarten(); return; }
+    var hg = blatt('Chat mit Claude', [
+      el('div', { cls: 'info-text', text: 'Der letzte Chat wurde ' + vorZeit(link.seit) + ' gestartet. Ein neuer Chat liest den aktuellen Stand der Liste; der alte wird dann beendet.' }),
+      el('div', { cls: 'zeile ende' }, [
+        el('button', { cls: 'knopf', text: 'Neuen Chat starten', onclick: function () { hg.remove(); chatStarten(); } }),
+        el('a', { cls: 'knopf haupt', text: 'Letzten öffnen', href: link.link, target: '_blank', rel: 'noopener noreferrer', onclick: function () { hg.remove(); } })])]);
+  }
+
   function planen() {
     clearTimeout(pollUhr);
     if (document.hidden) return;
-    var schnell = aktualisierenWartet() || (z.status && z.status.zustand === 'arbeitet');
+    var schnell = aktualisierenWartet() || chatWartet() || (z.status && z.status.zustand === 'arbeitet');
     pollUhr = setTimeout(laden, schnell ? 6000 : 60000);
   }
 
@@ -1162,6 +1214,7 @@ html,body{max-width:100%;overflow-x:hidden}
       var stand = z.laedt ? 'lädt …' : (z.abzug && z.abzug.erstellt ? 'Stand ' + vorZeit(z.abzug.erstellt) : '');
       if (stand) k.append(el('span', { cls: 'akt-stand', text: stand }));
     }
+    chatKnopfZeichnen();
   }
 
   // «ⓘ Zuletzt»-Knopf rechts neben der ersten Überschrift der Liste (13.12.2026, kein eigener Platz)
@@ -1771,11 +1824,6 @@ html,body{max-width:100%;overflow-x:hidden}
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === z.tab)); });
     var anz = m.artikel.filter(function (x) { return x.liste === 'einkauf'; }).length;
     var badge = $('badge-einkauf'); badge.textContent = String(anz); badge.classList.toggle('versteckt', !anz);
-    var brief = $('briefing');
-    var b = z.briefing;
-    if (b && b.link && /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(b.link) && b.datum && K.tageZwischen(b.datum, heute()) <= 1) {
-      brief.href = b.link; brief.classList.remove('versteckt');
-    } else brief.classList.add('versteckt');
     window.scrollTo(0, y);
     if (fokusKey) { var f = dyn.querySelector('[data-k="' + fokusKey + '"]'); if (f) f.focus(); }
     zeichneStatus();
@@ -1845,6 +1893,7 @@ html,body{max-width:100%;overflow-x:hidden}
     };
     $('akt-knopf').onclick = aktualisieren;
     $('akt-knopf').after(infoKnopf('Aktualisieren', INFO.aktualisieren));
+    $('chat-knopf').onclick = chatKnopf;
     // iOS zeigt :active (Rückmeldung beim Antippen) nur mit einem touchstart-Empfänger
     document.addEventListener('touchstart', function () {}, { passive: true });
     ziehenZumLaden();
