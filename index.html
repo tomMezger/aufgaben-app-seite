@@ -58,6 +58,7 @@ button{cursor:pointer}
 .hinweis-box.info{background:var(--new-soft);border-color:#29436e}
 .zuletzt{width:100%;text-align:left;color:var(--fg);font-family:inherit;line-height:1.4;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .zuletzt .zuletzt-zu-text{font-size:13px;align-self:flex-end}
+.rf-zu{width:100%;text-align:left;color:var(--fg);font-family:inherit;line-height:1.4;cursor:pointer;display:block;-webkit-tap-highlight-color:transparent}
 /* 13.12.2026: «Stand vor …» klein im Aktualisieren-Knopf, «Zuletzt» neben der ersten Überschrift */
 #akt-knopf{flex-direction:column;gap:1px;line-height:1.15;padding-top:4px;padding-bottom:4px}
 .akt-stand{display:block;font-size:11px;font-weight:500;opacity:.75}
@@ -1637,6 +1638,18 @@ html,body{max-width:100%;overflow-x:hidden}
     nachVerschieben(zz.a);
   }
 
+  // Zugeklappte Rückfragen merken (pro Gerät, nach Fragetext)
+  var RF_ZU_KEY = 'aufgaben-rueckfragen-zu';
+  function rfZu() { try { return JSON.parse(localStorage.getItem(RF_ZU_KEY)) || {}; } catch (e) { return {}; } }
+  function rfUmschalten(schluessel, zu) {
+    var w = rfZu(), aktuell = {};
+    // nur noch vorhandene Fragen behalten, damit sich nichts ansammelt
+    ((z.abzug && z.abzug.rueckfragen) || []).forEach(function (r) { var k = r.frage + (r.bezug ? ' (zu: ' + r.bezug + ')' : ''); if (w[k]) aktuell[k] = 1; });
+    if (zu) aktuell[schluessel] = 1; else delete aktuell[schluessel];
+    try { localStorage.setItem(RF_ZU_KEY, JSON.stringify(aktuell)); } catch (e) { /* egal */ }
+    zeichnen(true);
+  }
+
   // ---------- Ansichten ----------
   function zeichneListe(box, m) {
     var st = z.abzug || {};
@@ -1645,11 +1658,20 @@ html,body{max-width:100%;overflow-x:hidden}
       var schluessel = r.frage + (r.bezug ? ' (zu: ' + r.bezug + ')' : '');
       var schon = m.antworten.some(function (x) { return x.antwortAuf === schluessel; });
       if (schon) return;
+      // Zuklappbar (14.12.2026, Toms Wunsch): zugeklappt bleibt nur eine Zeile, Antippen klappt wieder auf
+      var zu = rfZu()[schluessel];
+      if (zu) {
+        box.append(el('button', { cls: 'hinweis-box klein-text rf-zu', 'aria-expanded': 'false', onclick: function () { rfUmschalten(schluessel, false); } },
+          [el('span', {}, [el('b', { text: 'Claude fragt: ' }), r.frage.length > 70 ? r.frage.slice(0, 70) + '…' : r.frage]), el('span', { cls: 'mut', text: ' Einblenden ▾' })]));
+        return;
+      }
       var f = el('textarea', { cls: 'feld', rows: '2', placeholder: 'Deine Antwort', 'aria-label': 'Antwort' });
       f.value = z.entwuerfe['r' + i] || ''; f.oninput = function () { z.entwuerfe['r' + i] = f.value; speichern(); };
       box.append(el('div', { cls: 'hinweis-box' }, [el('div', {}, [el('b', { text: 'Claude fragt: ' }), r.frage]),
         r.bezug ? el('div', { cls: 'mut klein-text', text: '«' + r.bezug + '»' }) : null, f,
-        el('div', { cls: 'zeile ende' }, [el('button', { cls: 'knopf klein haupt', text: 'Antworten', onclick: function () {
+        el('div', { cls: 'zeile', style: 'justify-content:space-between' }, [
+          el('button', { cls: 'knopf klein', text: 'Zuklappen ▴', 'aria-expanded': 'true', onclick: function () { rfUmschalten(schluessel, true); } }),
+          el('button', { cls: 'knopf klein haupt', text: 'Antworten', onclick: function () {
           var t = f.value.trim(); if (!t) return; delete z.entwuerfe['r' + i];
           ereignis('kommentar', { text: t, antwortAuf: r.frage + (r.bezug ? ' (zu: ' + r.bezug + ')' : '') });
           toast('Antwort gespeichert');
