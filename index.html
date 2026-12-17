@@ -136,9 +136,9 @@ textarea.feld{min-height:70px;resize:vertical}
 .kal-gitter button.heute{border-color:var(--accent);color:var(--accent);font-weight:700}
 .kal-gitter button.gewaehlt{background:var(--accent);color:#0c1a14;font-weight:700}
 .kal-gitter button.vorbei{color:var(--mut);opacity:.6}
-.toast{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:88px;bottom:calc(80px + env(safe-area-inset-bottom,0px));justify-content:space-between;background:#e7ece9;color:#131816;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;z-index:70;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:15px}
+.toast{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:88px;bottom:calc(80px + env(safe-area-inset-bottom,0px));justify-content:space-between;background:var(--surface2);color:var(--fg);border:1px solid #455950;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;z-index:70;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:15px}
 .toast.oben{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
-.toast button{border:0;background:transparent;color:#1f6b58;font-weight:700;min-height:40px;padding:0 6px}
+.toast button{border:0;background:transparent;color:var(--accent);font-weight:700;min-height:40px;padding:0 6px}
 .leer-hinweis{color:var(--mut);text-align:center;padding:18px 8px;font-size:14px}
 .erledigt-zeile{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .erledigt-zeile:last-child{border-bottom:0}
@@ -876,7 +876,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.8';
+  var VERSION = '1.9';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1597,11 +1597,6 @@ html,body{max-width:100%;overflow-x:hidden}
     if (block === a._block && i === alt.indexOf(a.id)) return;
     liste.splice(i, 0, a.id);
     ereignis('verschieben', { id: a.id, block: block, reihenfolge: liste }, a);
-    nachVerschieben(a);
-  }
-  function nachVerschieben(a) {
-    if (a.schloss) { toast('Verschoben (bleibt gesperrt)'); return; }
-    toast('Verschoben', '🔒 Sperren', function () { ereignis('schloss', { id: a.id, an: true }, a); }, 7);
   }
 
   // ---------- Ziehen ----------
@@ -1669,7 +1664,6 @@ html,body{max-width:100%;overflow-x:hidden}
     zz.platz.remove();
     if (!block || (block === zz.a._block && alt.join() === reihe.join())) { zeichnen(); return; }
     ereignis('verschieben', { id: zz.a.id, block: block, reihenfolge: reihe }, zz.a);
-    nachVerschieben(zz.a);
   }
 
   // Zugeklappte Rückfragen merken (pro Gerät, nach Fragetext)
