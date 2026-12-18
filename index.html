@@ -115,6 +115,9 @@ textarea.feld{min-height:70px;resize:vertical}
 .artikel{display:flex;align-items:center;gap:2px;min-height:44px}
 .artikel .haken{width:44px;height:44px}
 .artikel .haken span{width:22px;height:22px;border-radius:6px}
+.artikel>.titel{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere;text-align:left;background:transparent;border:0;padding:4px 8px 4px 0}
+.artikel>.titel::after{content:"✎";color:var(--mut);font-size:20px;font-weight:400}
+.artikel>.titel:active::after{color:var(--accent)}
 .shop-kopf{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 2px 6px}
 .platzhalter{border:2px dashed var(--accent);border-radius:14px;background:var(--accent-soft)}
 .aufgabe.zieht{position:fixed;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.55);pointer-events:none;opacity:.96}
@@ -283,7 +286,7 @@ html,body{max-width:100%;overflow-x:hidden}
   var ORTE = ['zuhause', 'arbeit', 'fitness'];
   var ORT_NAMEN = { zuhause: 'Zu Hause', arbeit: 'Arbeit', fitness: 'Fitnessstudio' };
   var MECHANISCH = ['haken', 'unhaken', 'datum', 'schloss', 'prio', 'verschieben', 'neu', 'unterlage', 'unterlage_weg', 'wdh',
-    'artikel_neu', 'artikel_haken', 'einstellung', 'text'];
+    'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'einstellung', 'text'];
   var KI_TYPEN = ['kommentar', 'diktat'];
   var STANDARD_EINSTELLUNGEN = { ladenhueterTage: 30, besuchEnde: '' };
 
@@ -376,6 +379,10 @@ html,body{max-width:100%;overflow-x:hidden}
     t = String(t == null ? '' : t).replace(/[\r\n\t]+/g, ' ').replace(/<!--|-->/g, '').replace(/\s·\s/g, ' - ')
       .replace(/·/g, '-').replace(/\s{2,}/g, ' ').trim();
     return t.slice(0, max || 500);
+  }
+  function artikelName(text) {
+    // Eine führende Markdown-Checkbox würde beim Einlesen als Kauf interpretiert.
+    return saeubern(text, 200).replace(/^(?:\[[ xX]\](?: |$))+/, '');
   }
   function sichereUrl(u) {
     u = String(u || '').trim();
@@ -595,11 +602,18 @@ html,body{max-width:100%;overflow-x:hidden}
       }
       case 'artikel_neu': {
         if (ev.neueId && findeArtikel(modell, ev.neueId)) return true;
-        var tx = saeubern(ev.text, 200); if (!tx) return true;
+        var tx = artikelName(ev.text); if (!tx) return true;
         var lst = ev.liste === 'bestellung' ? 'bestellung' : 'einkauf';
         modell.artikel.push({ id: ev.neueId || neueId(), liste: lst, text: tx, shop: saeubern(ev.shop || '', 40) });
         var s = sammelAufgabe(modell, lst === 'einkauf' ? 'einkauf' : 'bestellen', heute, ev.sammelId);
         s.seit = heute;
+        return true;
+      }
+      case 'artikel_umbenennen': {
+        var artikel = findeArtikel(modell, ev.id);
+        if (!artikel) return false;
+        var name = artikelName(ev.text);
+        if (name) artikel.text = name;
         return true;
       }
       case 'artikel_haken': {
@@ -697,7 +711,7 @@ html,body{max-width:100%;overflow-x:hidden}
     iso: iso, ausIso: ausIso, plusTage: plusTage, plusMonate: plusMonate, tageZwischen: tageZwischen, chDatum: chDatum,
     kurzDatum: kurzDatum, datenAusText: datenAusText, naechsterMontag: naechsterMontag,
     wdhLesen: wdhLesen, wdhText: wdhText, naechstesDatum: naechstesDatum,
-    neueId: neueId, finde: finde, findeArtikel: findeArtikel, saeubern: saeubern, sichereUrl: sichereUrl,
+    neueId: neueId, finde: finde, findeArtikel: findeArtikel, artikelName: artikelName, saeubern: saeubern, sichereUrl: sichereUrl,
     leereAufgabe: leereAufgabe, kopie: kopie, blockVon: blockVon, standardBlock: standardBlock, maxRang: maxRang,
     minRang: minRang, wendeAn: wendeAn, stapelBereinigen: stapelBereinigen, istLadenhueter: istLadenhueter, ansicht: ansicht
   };
@@ -876,7 +890,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.9';
+  var VERSION = '1.10';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1485,6 +1499,28 @@ html,body{max-width:100%;overflow-x:hidden}
       } })])
     ]);
   }
+  function artikelUmbenennen(x) {
+    var feld = el('input', { cls: 'feld', 'aria-label': 'Bezeichnung', value: x.text, maxlength: 200, enterkeyhint: 'done' });
+    var ok = el('button', { cls: 'knopf haupt', text: 'Speichern', disabled: true, onclick: sichern });
+    var hg = blatt('Artikel umbenennen', [feld, el('div', { cls: 'zeile ende' }, [
+      el('button', { cls: 'knopf', text: 'Abbrechen', onclick: function () { hg.remove(); } }), ok
+    ])]);
+    function sichern() {
+      if (ok.disabled) return;
+      hg.remove();
+      ereignis('artikel_umbenennen', { id: x.id, text: K.artikelName(feld.value) });
+    }
+    feld.oninput = function () {
+      var name = K.artikelName(feld.value);
+      ok.disabled = !name || name === x.text;
+    };
+    hg.onkeydown = function (e) {
+      if (e.key === 'Escape') hg.remove();
+      if (e.target === feld && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sichern(); }
+    };
+    feld.focus();
+    feld.select();
+  }
   function artikelListe(m, liste) {
     var box = el('div', { cls: 'artikel-liste' });
     var art = m.artikel.filter(function (x) { return x.liste === liste; });
@@ -1503,7 +1539,8 @@ html,body{max-width:100%;overflow-x:hidden}
               z.gekauft.shift(); speichern(); zeichnen();
             });
           } }, [el('span')]),
-          el('div', { cls: 'titel', text: x.text })
+          el('button', { cls: 'titel', 'aria-label': 'Umbenennen: ' + x.text, 'aria-haspopup': 'dialog',
+            onclick: function () { artikelUmbenennen(x); } }, [el('span', { text: x.text })])
         ]));
       });
     });
