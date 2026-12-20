@@ -113,6 +113,17 @@ textarea.feld{min-height:70px;resize:vertical}
 .kommentar-wartet{margin:0 12px 10px;font-size:13px;color:var(--later);border-left:3px solid var(--later);padding-left:8px}
 .links a{color:var(--new);word-break:break-all;font-size:14px}
 .links{display:flex;flex-direction:column;gap:4px}
+.geschenke{display:flex;flex-direction:column;gap:6px}
+.geschenke>.zuletzt-knopf{align-self:flex-end;padding:6px 0;color:var(--accent)}
+.geschenk-zeile{display:grid;grid-template-columns:36% minmax(0,1fr) auto;align-items:center;gap:6px}
+.geschenk-zeile .feld{min-width:0;padding:9px 7px}
+.geschenk-person{position:relative}
+.geschenk-person:has(select) input{padding-right:32px}
+.geschenk-wahl{position:absolute;inset:0 0 0 auto;width:32px;display:grid;place-items:center;color:var(--accent)}
+.geschenk-wahl select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+.geschenk-wahl:focus-within{outline:2px solid var(--accent);border-radius:8px}
+.geschenk-eintrag{background:none;border:0;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;min-height:44px;padding:7px}
+.geschenk-eintrag strong{color:var(--accent)}
 .artikel-liste{margin:0 12px 10px;display:flex;flex-direction:column;gap:2px}
 .artikel{display:flex;align-items:center;gap:2px;min-height:44px}
 .artikel .haken{width:44px;height:44px}
@@ -288,7 +299,7 @@ html,body{max-width:100%;overflow-x:hidden}
   var ORTE = ['zuhause', 'arbeit', 'fitness'];
   var ORT_NAMEN = { zuhause: 'Zu Hause', arbeit: 'Arbeit', fitness: 'Fitnessstudio' };
   var MECHANISCH = ['haken', 'unhaken', 'datum', 'schloss', 'prio', 'verschieben', 'neu', 'unterlage', 'unterlage_weg', 'wdh',
-    'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'einstellung', 'text'];
+    'geschenk', 'geschenk_weg', 'geschenk_name', 'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'einstellung', 'text'];
   var KI_TYPEN = ['kommentar', 'diktat'];
   var STANDARD_EINSTELLUNGEN = { ladenhueterTage: 30, besuchEnde: '' };
 
@@ -602,6 +613,31 @@ html,body{max-width:100%;overflow-x:hidden}
         a.wdh = ev.wdh && wdhLesen(ev.wdh) ? ev.wdh : null;
         return true;
       }
+      case 'geschenk':
+      case 'geschenk_weg':
+      case 'geschenk_name': {
+        var ideen = modell.geschenke || (modell.geschenke = []);
+        if (ev.typ === 'geschenk_weg') {
+          modell.geschenke = ideen.filter(function (g) { return g.id !== ev.id; });
+          return true;
+        }
+        var person = saeubern(ev.name, 80).normalize('NFC');
+        if (!person) return true;
+        var bekannt = ideen.find(function (g) { return g.name.toLowerCase() === person.toLowerCase(); });
+        if (ev.typ === 'geschenk_name') {
+          ideen.forEach(function (g) {
+            if (g.name === ev.text) g.name = bekannt && bekannt.name !== ev.text ? bekannt.name : person;
+          });
+          return true;
+        }
+        var idee = saeubern(ev.text, 500);
+        if (!idee || !ev.id) return true;
+        var eintrag = ideen.find(function (g) { return g.id === ev.id; });
+        if (!eintrag) { eintrag = { id: ev.id }; ideen.push(eintrag); }
+        eintrag.name = bekannt ? bekannt.name : person;
+        eintrag.text = idee;
+        return true;
+      }
       case 'artikel_neu': {
         if (ev.neueId && findeArtikel(modell, ev.neueId)) return true;
         var tx = artikelName(ev.text); if (!tx) return true;
@@ -892,7 +928,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.11';
+  var VERSION = '1.12';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -999,7 +1035,7 @@ html,body{max-width:100%;overflow-x:hidden}
   }
   function modell() {
     var a = z.abzug || { aufgaben: [], artikel: [], einstellungen: K.STANDARD_EINSTELLUNGEN };
-    var m = { aufgaben: K.kopie(a.aufgaben || []), artikel: K.kopie(a.artikel || []), einstellungen: K.kopie(a.einstellungen || K.STANDARD_EINSTELLUNGEN) };
+    var m = { geschenke: K.kopie(a.geschenke || []), aufgaben: K.kopie(a.aufgaben || []), artikel: K.kopie(a.artikel || []), einstellungen: K.kopie(a.einstellungen || K.STANDARD_EINSTELLUNGEN) };
     var evs = offeneEvents();
     var eb = erledigtBis();
     var mech = K.stapelBereinigen(evs.filter(function (e) { return K.MECHANISCH.indexOf(e.typ) >= 0 && !(e.seq && e.seq <= eb); }));
@@ -1787,12 +1823,97 @@ html,body{max-width:100%;overflow-x:hidden}
     if (zkn) bl.prepend(el('div', { cls: 'block-kopf' }, [zkn])); // keine Überschrift da: Knopf trotzdem erreichbar
     box.append(bl);
   }
+  var entwurfGeschenk = { name: '', text: '' };
+
+  function geschenkListe(m) {
+    var ideen = (m.geschenke || []).slice().sort(function (a, b) {
+      return a.name.localeCompare(b.name, 'de-CH', { sensitivity: 'accent' });
+    });
+    var namen = Array.from(new Set(ideen.map(function (g) { return g.name; })));
+    var karte = el('div', { cls: 'karte geschenke' });
+    function eingabe(g) {
+      var daten = g || entwurfGeschenk;
+      var name = el('input', { cls: 'feld', placeholder: 'Name', 'aria-label': 'Name', maxlength: 80, value: daten.name, autocomplete: 'off' });
+      var idee = el('input', { cls: 'feld', placeholder: 'Geschenkidee', 'aria-label': 'Geschenkidee', maxlength: 500, value: daten.text, enterkeyhint: 'done' });
+      var links = el('div', { cls: 'geschenk-person' }, [name]);
+      if (namen.length) {
+        var wahl = el('select', { 'aria-label': 'Namen auswählen' }, [el('option', { value: '', text: 'Name wählen', disabled: true, selected: true })]);
+        namen.forEach(function (n) { wahl.append(el('option', { text: n, value: n })); });
+        wahl.onchange = function () {
+          name.value = wahl.value;
+          wahl.selectedIndex = 0;
+          merken();
+          idee.focus();
+        };
+        links.append(el('label', { cls: 'geschenk-wahl' }, ['▾', wahl]));
+      }
+      function merken() {
+        if (!g) entwurfGeschenk = { name: name.value, text: idee.value };
+      }
+      name.oninput = idee.oninput = merken;
+      function speichernIdee() {
+        if (!name.value.trim()) return name.focus();
+        if (!idee.value.trim()) return idee.focus();
+        if (g) hg.remove();
+        else entwurfGeschenk = { name: '', text: '' };
+        document.activeElement.blur();
+        ereignis('geschenk', { id: g ? g.id : K.neueId(), name: name.value, text: idee.value });
+      }
+      name.onkeydown = function (e) { if (e.key === 'Enter') idee.focus(); };
+      idee.onkeydown = function (e) { if (e.key === 'Enter') speichernIdee(); };
+      var felder = el('div', { cls: 'geschenk-zeile' }, [links, idee]);
+      if (!g) {
+        felder.append(el('button', { cls: 'knopf klein', text: '＋', 'aria-label': 'Idee hinzufügen', onclick: speichernIdee }));
+        return felder;
+      }
+      var hg = blatt('Geschenkidee bearbeiten', [felder, el('div', { cls: 'zeile' }, [
+        el('button', { cls: 'knopf klein', text: 'Löschen', onclick: function () {
+          bestaetigen('Idee für ' + g.name + ' löschen?', 'Löschen', function () { hg.remove(); ereignis('geschenk_weg', { id: g.id }); });
+        } }),
+        el('button', { cls: 'knopf klein', text: 'Abbrechen', onclick: function () { hg.remove(); } }),
+        el('button', { cls: 'knopf klein haupt', text: 'Speichern', onclick: speichernIdee })
+      ])]);
+    }
+    function namenBearbeiten() {
+      var liste = el('div', { cls: 'stapel' });
+      namen.forEach(function (alt) {
+        var feld = el('input', { cls: 'feld', style: 'flex:1;min-width:0', value: alt, maxlength: 80, 'aria-label': alt });
+        function umbenennen() {
+          var neu = K.saeubern(feld.value, 80).normalize('NFC');
+          if (!neu) return feld.focus();
+          function anwenden() {
+            hg.remove();
+            if (entwurfGeschenk.name === alt) entwurfGeschenk.name = neu;
+            ereignis('geschenk_name', { text: alt, name: neu });
+          }
+          if (namen.some(function (n) { return n !== alt && n.toLowerCase() === neu.toLowerCase(); })) {
+            bestaetigen('Alle Ideen für ' + alt + ' und ' + neu + ' zusammenführen?', 'Zusammenführen', anwenden);
+          } else anwenden();
+        }
+        feld.onkeydown = function (e) { if (e.key === 'Enter') umbenennen(); };
+        liste.append(el('div', { cls: 'zeile' }, [feld, el('button', { cls: 'knopf klein', text: 'Speichern', onclick: umbenennen })]));
+      });
+      var hg = blatt('Namen bearbeiten', [
+        el('div', { cls: 'mut klein-text', text: 'Änderungen gelten für alle Ideen der Person. Namen ohne Ideen verschwinden aus der Auswahl.' }),
+        liste, el('button', { cls: 'knopf', text: 'Schliessen', onclick: function () { hg.remove(); } })
+      ]);
+    }
+    if (namen.length) karte.append(el('button', { cls: 'zuletzt-knopf', text: 'Namen bearbeiten', onclick: namenBearbeiten }));
+    ideen.forEach(function (g) {
+      karte.append(el('button', { cls: 'geschenk-zeile geschenk-eintrag', onclick: function () { eingabe(g); } }, [
+        el('strong', { text: g.name }), el('span', { text: g.text }), el('span', { cls: 'mut', text: '✎' })
+      ]));
+    });
+    karte.append(eingabe());
+    return karte;
+  }
   function zeichneEinkauf(box, m) {
     box.append(el('h2', { text: 'Einkaufsliste', style: 'margin:4px 2px 0;font-size:19px' }));
     box.append(el('div', { cls: 'karte' }, [artikelListe(m, 'einkauf')]));
     box.append(el('h2', { text: 'Bestellen & grössere Einkäufe', style: 'margin:8px 2px 0;font-size:19px' }));
     box.append(el('div', { cls: 'mut klein-text', text: 'Zum Sammeln, nach Shop gruppiert. Claude ordnet beim Aktualisieren den Shop zu. Kaufen machst nur du.' }));
     box.append(el('div', { cls: 'karte' }, [artikelListe(m, 'bestellung')]));
+    box.append(el('h2', { text: 'Geschenkideen', style: 'margin:8px 2px 0;font-size:19px' }), geschenkListe(m));
     if (z.gekauft.length) {
       box.append(el('h2', { text: 'Zuletzt abgehakt', style: 'margin:8px 2px 0;font-size:17px' }));
       var k = el('div', { cls: 'karte', style: 'padding:0' });
