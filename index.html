@@ -106,6 +106,8 @@ button{cursor:pointer}
 .details .abschnitt>.mut{font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .feld{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font-size:16px;min-height:44px}
 textarea.feld{min-height:70px;resize:vertical}
+.feld.kommentar{min-height:70px;max-height:40vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;-webkit-user-select:text;user-select:text}
+.feld.kommentar:empty::before{content:attr(data-hinweis);color:var(--mut);pointer-events:none}
 .frage-box{margin:0 12px 10px;background:var(--later-soft);border:1px solid #5a4716;border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;font-size:14px}
 .frage-box b{color:var(--later)}
 .kommentar-wartet{margin:0 12px 10px;font-size:13px;color:var(--later);border-left:3px solid var(--later);padding-left:8px}
@@ -890,7 +892,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.10';
+  var VERSION = '1.11';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1563,12 +1565,15 @@ html,body{max-width:100%;overflow-x:hidden}
     var t = heute(), es = m.einstellungen || {};
     if (a.frist || (a.rest || []).length) d.append(el('div', { cls: 'mut klein-text', text: [a.frist].concat(a.rest || []).filter(Boolean).join(' · ') }));
     // Kommentar
-    var kom = el('textarea', { cls: 'feld', rows: '2', placeholder: 'Kommentar an Claude (z. B. «erledigt», «Frist ist der 20.», «aufteilen»)', 'aria-label': 'Kommentar' });
-    kom.value = z.entwuerfe[a.id] || '';
-    kom.oninput = function () { z.entwuerfe[a.id] = kom.value; speichern(); };
+    // iOS bietet in Formularfeldern Kontakt-AutoFill an. Hier nur Klartext bearbeiten.
+    var kom = el('div', { cls: 'feld kommentar', contenteditable: 'plaintext-only', role: 'textbox',
+      'aria-multiline': 'true', 'aria-label': 'Kommentar', 'aria-autocomplete': 'none',
+      'data-hinweis': 'Zum Beispiel «erledigt», «Frist ist der 20.» oder «aufteilen»',
+      text: z.entwuerfe[a.id] || '' });
+    kom.oninput = function () { z.entwuerfe[a.id] = kom.innerText; speichern(); };
     d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Kommentar' }), kom,
       el('div', { cls: 'zeile ende' }, [el('button', { cls: 'knopf klein haupt', text: 'Senden', onclick: function () {
-        var tx = kom.value.trim(); if (!tx) return;
+        var tx = kom.innerText.trim(); if (!tx) return;
         delete z.entwuerfe[a.id];
         ereignis('kommentar', { id: a.id, text: tx }, a);
         toast('Kommentar gespeichert, Claude setzt ihn beim Aktualisieren um');
@@ -1897,7 +1902,7 @@ html,body{max-width:100%;overflow-x:hidden}
     var dyn = $('dyn'); if (!dyn) return;
     var fokus = document.activeElement;
     var fokusKey = fokus && dyn.contains(fokus) ? fokus.getAttribute('data-k') : null;
-    if (fokus && dyn.contains(fokus) && /INPUT|TEXTAREA|SELECT/.test(fokus.tagName) && !(erzwingen === true && fokusKey)) { renderWartet = true; zeichneStatus(); return; }
+    if (fokus && dyn.contains(fokus) && (fokus.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(fokus.tagName)) && !(erzwingen === true && fokusKey)) { renderWartet = true; zeichneStatus(); return; }
     renderWartet = false;
     var m = modell();
     var y = window.scrollY;
@@ -1928,7 +1933,7 @@ html,body{max-width:100%;overflow-x:hidden}
     document.addEventListener('touchstart', function (e) {
       start = null;
       if (e.touches.length !== 1 || window.scrollY > 0 || zieh || ladeLauf || document.querySelector('.blatt-hg')) return;
-      if (e.target.closest && e.target.closest('input,textarea,select,.griff,.chips')) return;
+      if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable],.griff,.chips')) return;
       start = e.touches[0].clientY; weg = 0;
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
@@ -1997,7 +2002,7 @@ html,body{max-width:100%;overflow-x:hidden}
     document.addEventListener('focusout', function () {
       setTimeout(function () {
         var f = document.activeElement, dyn = $('dyn');
-        if (f && dyn && dyn.contains(f) && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) return; // nur Feldwechsel: Eingaben nicht wegzeichnen
+        if (f && dyn && dyn.contains(f) && (f.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(f.tagName))) return; // nur Feldwechsel: Eingaben nicht wegzeichnen
         if (renderWartet) zeichnen();
       }, 120);
     });
