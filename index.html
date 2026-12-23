@@ -954,7 +954,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.15';
+  var VERSION = '1.16';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1191,7 +1191,8 @@ html,body{max-width:100%;overflow-x:hidden}
     if (!k) return;
     var ok = /^http:\/\/100(\.\d{1,3}){3}:\d{2,5}\/apps$/.test(h);
     k.classList.toggle('versteckt', !ok);
-    if (ok) k.href = h; else k.removeAttribute('href');
+    // Installierte App am iPhone: in Safari wechseln, denn erst dessen Öffnen schaltet dort Tailscale ein.
+    if (ok) k.href = (navigator.standalone === true ? 'x-safari-' : '') + h; else k.removeAttribute('href');
   }
   function chatKnopfZeichnen() {
     heimKnopfZeichnen();
