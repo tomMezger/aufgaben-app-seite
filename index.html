@@ -214,6 +214,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .aktionen .mini{width:34px;height:34px;font-size:15px}
 .a-haupt{padding-right:6px}
 .knopf.prio-knopf{border-color:var(--star);color:var(--star)}
+.knopf.loeschen-knopf{border-color:var(--star-soft);color:var(--star)}
 /* eigene Seite: Hinweis ohne Schlüssel, Banner «Zum Home-Bildschirm» */
 .zugang{max-width:520px;margin:0 auto;padding:calc(40px + env(safe-area-inset-top,0px)) 20px 40px;display:flex;flex-direction:column;gap:16px;text-align:center;align-items:center}
 .zugang img{width:96px;height:96px;border-radius:22px}
@@ -298,7 +299,7 @@ html,body{max-width:100%;overflow-x:hidden}
   var BLOCK_NAMEN = { heute: 'Heute fällig', naechstes: 'Als Nächstes', danach: 'Danach', spaeter: 'Später oder bei Gelegenheit' };
   var ORTE = ['zuhause', 'arbeit', 'fitness'];
   var ORT_NAMEN = { zuhause: 'Zu Hause', arbeit: 'Arbeit', fitness: 'Fitnessstudio' };
-  var MECHANISCH = ['haken', 'unhaken', 'datum', 'schloss', 'prio', 'verschieben', 'neu', 'unterlage', 'unterlage_weg', 'wdh',
+  var MECHANISCH = ['haken', 'loeschen', 'unhaken', 'datum', 'schloss', 'prio', 'verschieben', 'neu', 'unterlage', 'unterlage_weg', 'wdh',
     'geschenk', 'geschenk_weg', 'geschenk_name', 'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'einstellung', 'text'];
   var KI_TYPEN = ['kommentar', 'diktat'];
   var STANDARD_EINSTELLUNGEN = { ladenhueterTage: 30, besuchEnde: '' };
@@ -517,11 +518,18 @@ html,body{max-width:100%;overflow-x:hidden}
         }
         return true;
       }
+      case 'loeschen': { // Tom will sie nur weghaben (doppelt, gilt nicht mehr): nicht erledigt, keine neue Wiederholung
+        if (!a) return false;
+        if (!a.offen || a.typ) return true; // Sammelaufgaben (Einkaufen/Bestellen) nie löschen
+        a.offen = false; a.erledigtAm = ev.am || heute; a.abschnitt = 'erledigt'; a.app.geloescht = 1;
+        delete a.app.abgehakt; delete a.app.folge;
+        return true;
+      }
       case 'unhaken': {
         if (!a) return false;
         if (a.offen) return true;
-        a.offen = true; a.erledigtAm = ''; a.abschnitt = a.datum ? 'mit' : 'ohne'; delete a.app.abgehakt;
-        a.rest = (a.rest || []).filter(function (s) { return !/^in der App abgehakt /.test(s); });
+        a.offen = true; a.erledigtAm = ''; a.abschnitt = a.datum ? 'mit' : 'ohne'; delete a.app.abgehakt; delete a.app.geloescht;
+        a.rest = (a.rest || []).filter(function (s) { return !/^in der App (abgehakt|gelöscht) /.test(s); });
         a.seit = heute;
         var folge = ev.neueId || a.app.folge;
         if (folge) { // beim Abhaken angelegte nächste Wiederholung wieder entfernen
@@ -671,7 +679,7 @@ html,body{max-width:100%;overflow-x:hidden}
     }
   }
 
-  // Paare «haken» + «unhaken» derselben Aufgabe im selben Stapel heben sich auf (Position bleibt erhalten)
+  // Paare «haken»/«loeschen» + «unhaken» derselben Aufgabe im selben Stapel heben sich auf (Position bleibt erhalten)
   function stapelBereinigen(events) {
     var weg = {};
     for (var i = 0; i < events.length; i++) {
@@ -681,7 +689,7 @@ html,body{max-width:100%;overflow-x:hidden}
         var f = events[j];
         if (weg[j] || f.id !== e.id) continue;
         if (f.typ === 'unhaken') break;
-        if (f.typ === 'haken') { weg[i] = weg[j] = true; break; }
+        if (f.typ === 'haken' || f.typ === 'loeschen') { weg[i] = weg[j] = true; break; }
       }
     }
     return events.filter(function (_, i) { return !weg[i]; });
@@ -928,7 +936,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.12';
+  var VERSION = '1.13';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1235,6 +1243,15 @@ html,body{max-width:100%;overflow-x:hidden}
     var e = ereignis('haken', { id: a.id, neueId: a.wdh ? K.neueId() : undefined }, a);
     toast(a.wdh ? 'Erledigt, nächste ist angelegt' : 'Erledigt', 'Rückgängig', function () {
       if (!ausOutboxNehmen(e.cid)) ereignis('unhaken', { id: a.id, neueId: e.neueId }, a);
+      else { speichern(); zeichnen(); }
+    });
+  }
+  // Löschen = nur entfernen (doppelt, gilt nicht mehr). Landet im Verlauf als «gelöscht», nicht als erledigt.
+  function loeschen(a) {
+    z.offen[a.id] = false;
+    var e = ereignis('loeschen', { id: a.id }, a);
+    toast('Gelöscht (zählt nicht als erledigt)', 'Rückgängig', function () {
+      if (!ausOutboxNehmen(e.cid)) ereignis('unhaken', { id: a.id }, a);
       else { speichern(); zeichnen(); }
     });
   }
@@ -1663,6 +1680,10 @@ html,body{max-width:100%;overflow-x:hidden}
     var tf = el('textarea', { cls: 'feld', rows: '2', 'aria-label': 'Text der Aufgabe' }); tf.value = a.text;
     d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Wortlaut ändern' }), tf, el('div', { cls: 'zeile ende' }, [
       el('button', { cls: 'knopf klein', text: 'Speichern', onclick: function () { var v = tf.value.trim(); if (v && v !== a.text) { ereignis('text', { id: a.id, text: v }, a); toast('Gespeichert'); } } })])]));
+    // Löschen (nicht bei Einkaufen/Bestellen)
+    if (!a.typ) d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Löschen' }), el('div', { cls: 'zeile' }, [
+      el('button', { cls: 'knopf klein loeschen-knopf', text: '🗑 Aufgabe löschen', onclick: function () { loeschen(a); } }),
+      el('span', { cls: 'mut klein-text', text: 'Für Doppeltes oder Hinfälliges. Gilt nicht als erledigt.' })])]));
     return d;
   }
   function verschieben(a, block, wohin, m) {
@@ -1932,7 +1953,7 @@ html,body{max-width:100%;overflow-x:hidden}
     liste.forEach(function (a) {
       k.append(el('div', { cls: 'erledigt-zeile' }, [
         el('div', { cls: 't' }, [el('div', { text: kurzTitel(a), style: 'text-decoration:line-through;color:var(--mut)' }),
-          el('div', { cls: 'mut klein-text', text: a.erledigtAm ? 'erledigt ' + K.chDatum(a.erledigtAm) : '' })]),
+          el('div', { cls: 'mut klein-text', text: (a.app && a.app.geloescht ? '🗑 gelöscht' : 'erledigt') + (a.erledigtAm ? ' ' + K.chDatum(a.erledigtAm) : '') })]),
         el('button', { cls: 'knopf klein', text: 'Rückgängig', onclick: function () { ereignis('unhaken', { id: a.id }, a); toast('Wieder offen'); } })
       ]));
     });
