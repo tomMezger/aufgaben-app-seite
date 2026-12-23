@@ -111,6 +111,9 @@ textarea.feld{min-height:70px;resize:vertical}
 .frage-box{margin:0 12px 10px;background:var(--later-soft);border:1px solid #5a4716;border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;font-size:14px}
 .frage-box b{color:var(--later)}
 .kommentar-wartet{margin:0 12px 10px;font-size:13px;color:var(--later);border-left:3px solid var(--later);padding-left:8px}
+.wartet-knoepfe{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.wartet-knoepfe .knopf{flex:0 0 auto;flex-direction:row;white-space:nowrap;background:var(--surface2);color:var(--fg)}
+.knopf.wartet-knopf{padding:3px 10px;font-size:13px;border-radius:8px}
 .links a{color:var(--new);word-break:break-all;font-size:14px}
 .links{display:flex;flex-direction:column;gap:4px}
 .geschenke{display:flex;flex-direction:column;gap:6px}
@@ -173,6 +176,7 @@ html,body{max-width:100%;overflow-x:hidden}
 
 /* Tippflächen mindestens 44 px (Prüfung Antigravity 12.12.2026) */
 .knopf.klein { min-height: 44px; min-width: 44px; }
+.knopf.wartet-knopf { min-height: 44px; }
 .chip { min-height: 44px; }
 .links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; margin-right: 10px; }
 
@@ -300,7 +304,7 @@ html,body{max-width:100%;overflow-x:hidden}
   var ORTE = ['zuhause', 'arbeit', 'fitness'];
   var ORT_NAMEN = { zuhause: 'Zu Hause', arbeit: 'Arbeit', fitness: 'Fitnessstudio' };
   var MECHANISCH = ['haken', 'loeschen', 'unhaken', 'datum', 'schloss', 'prio', 'verschieben', 'neu', 'unterlage', 'unterlage_weg', 'wdh',
-    'geschenk', 'geschenk_weg', 'geschenk_name', 'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'einstellung', 'text'];
+    'geschenk', 'geschenk_weg', 'geschenk_name', 'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'einstellung', 'text', 'kurz'];
   var KI_TYPEN = ['kommentar', 'diktat'];
   var STANDARD_EINSTELLUNGEN = { ladenhueterTage: 30, besuchEnde: '' };
 
@@ -600,7 +604,13 @@ html,body{max-width:100%;overflow-x:hidden}
       }
       case 'text': { // Tom ändert den Wortlaut direkt
         if (!a) return false;
-        var tt = saeubern(ev.text, 400); if (tt) { a.text = tt; a.seit = heute; a.kurz = ''; } // Überschrift macht Claude neu
+        var tt = saeubern(ev.text, 400); if (tt) { a.text = tt; a.seit = heute; if (!a.app.kurzTom) a.kurz = ''; } // Überschrift macht Claude neu, ausser Tom hat sie selbst gesetzt
+        return true;
+      }
+      case 'kurz': { // Tom setzt die Überschrift selbst; leer = wieder Claude überlassen
+        if (!a) return false;
+        a.kurz = saeubern(ev.text, 60);
+        if (a.kurz) a.app.kurzTom = 1; else delete a.app.kurzTom;
         return true;
       }
       case 'unterlage': {
@@ -677,6 +687,13 @@ html,body{max-width:100%;overflow-x:hidden}
       default:
         return true; // kommentar, diktat, aktualisieren: nicht mechanisch
     }
+  }
+
+  // Kommentare, Antworten und Diktate, die Tom nicht zurückgezogen hat (Ereignis «zurueck» mit bezug = cid)
+  function kiOffen(events) {
+    var weg = {};
+    events.forEach(function (e) { if (e.typ === 'zurueck' && e.bezug) weg[e.bezug] = 1; });
+    return events.filter(function (e) { return KI_TYPEN.indexOf(e.typ) >= 0 && !weg[e.cid]; });
   }
 
   // Paare «haken»/«loeschen» + «unhaken» derselben Aufgabe im selben Stapel heben sich auf (Position bleibt erhalten)
@@ -759,7 +776,7 @@ html,body{max-width:100%;overflow-x:hidden}
     wdhLesen: wdhLesen, wdhText: wdhText, naechstesDatum: naechstesDatum,
     neueId: neueId, finde: finde, findeArtikel: findeArtikel, artikelName: artikelName, saeubern: saeubern, sichereUrl: sichereUrl,
     leereAufgabe: leereAufgabe, kopie: kopie, blockVon: blockVon, standardBlock: standardBlock, maxRang: maxRang,
-    minRang: minRang, wendeAn: wendeAn, stapelBereinigen: stapelBereinigen, istLadenhueter: istLadenhueter, ansicht: ansicht
+    minRang: minRang, wendeAn: wendeAn, kiOffen: kiOffen, stapelBereinigen: stapelBereinigen, istLadenhueter: istLadenhueter, ansicht: ansicht
   };
 }));
 
@@ -936,7 +953,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.13';
+  var VERSION = '1.14';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1050,7 +1067,7 @@ html,body{max-width:100%;overflow-x:hidden}
     var t = heute();
     mech.forEach(function (e) { try { K.wendeAn(m, e, t); } catch (x) { /* einzelnes Ereignis überspringen */ } });
     m.kommentare = {}; m.diktate = []; m.antworten = [];
-    evs.forEach(function (e) {
+    K.kiOffen(evs).forEach(function (e) { // ohne zurückgezogene
       if (e.typ === 'kommentar' && e.id) (m.kommentare[e.id] = m.kommentare[e.id] || []).push(e);
       else if (e.typ === 'kommentar') m.antworten.push(e);
       else if (e.typ === 'diktat') m.diktate.push(e);
@@ -1254,6 +1271,26 @@ html,body{max-width:100%;overflow-x:hidden}
       if (!ausOutboxNehmen(e.cid)) ereignis('unhaken', { id: a.id }, a);
       else { speichern(); zeichnen(); }
     });
+  }
+  // Wartenden Kommentar, Antwort oder Text zurückziehen (solange Claude ihn noch nicht verarbeitet hat)
+  function zurueckziehen(k) {
+    if (!ausOutboxNehmen(k.cid)) ereignis('zurueck', { bezug: k.cid });
+    else { speichern(); zeichnen(); }
+  }
+  function wartetZeile(titel, k, bearbeiten) {
+    var t = k.text || '';
+    return el('div', { cls: 'kommentar-wartet' }, [
+      el('div', { text: titel + ' (wartet auf Claude): ' + (k.typ === 'diktat' && t.length > 140 ? t.slice(0, 140) + '…' : t) }),
+      el('div', { cls: 'wartet-knoepfe' }, [
+        bearbeiten ? el('button', { cls: 'knopf wartet-knopf', text: '✏ Bearbeiten', onclick: function (e) {
+          e.stopPropagation(); bearbeiten(t); zurueckziehen(k); toast('Zurückgeholt: im Feld ändern und neu senden');
+        } }) : null,
+        el('button', { cls: 'knopf wartet-knopf', text: '✕ Zurückziehen', onclick: function (e) {
+          e.stopPropagation(); zurueckziehen(k); toast('Zurückgezogen, Claude bekommt ihn nicht', 'Rückgängig', function () {
+            var neu = { text: t }; ['id', 'antwortAuf'].forEach(function (f) { if (k[f]) neu[f] = k[f]; });
+            ereignis(k.typ, neu, k.id ? { text: k.aufgabeText } : null);
+          });
+        } })])]);
   }
   function datumSetzen(a, datum, block, anlass) {
     ereignis('datum', { id: a.id, datum: datum, block: block, anlass: anlass }, a);
@@ -1534,7 +1571,9 @@ html,body{max-width:100%;overflow-x:hidden}
     karte.append(haupt);
     if (a.frage) karte.append(frageBox(a));
     (m.kommentare[a.id] || []).forEach(function (k) {
-      karte.append(el('div', { cls: 'kommentar-wartet', text: (k.antwortAuf ? 'Deine Antwort' : 'Dein Kommentar') + ' (wartet auf Claude): ' + k.text }));
+      karte.append(wartetZeile(k.antwortAuf ? 'Deine Antwort' : 'Dein Kommentar', k, function (t) {
+        z.entwuerfe[(k.antwortAuf ? 'f' : '') + a.id] = t; if (!k.antwortAuf) z.offen[a.id] = true;
+      }));
     });
     if (a.typ) karte.append(artikelListe(m, a.typ === 'einkauf' ? 'einkauf' : 'bestellung'));
     if (z.offen[a.id]) karte.append(details(a, m));
@@ -1676,10 +1715,19 @@ html,body{max-width:100%;overflow-x:hidden}
         ereignis('unterlage', { id: a.id, url: u, titel: lTitel.value.trim() || 'Unterlage' }, a);
       } })])]));
     lTitel.style.flex = '1';
-    // Text ändern
+    // Überschrift und Text direkt ändern (ohne Claude)
+    var titelAlt = kurzTitel(a);
+    var kf = el('input', { cls: 'feld', maxlength: '60', 'aria-label': 'Überschrift der Aufgabe', placeholder: 'Überschrift' }); kf.value = titelAlt;
     var tf = el('textarea', { cls: 'feld', rows: '2', 'aria-label': 'Text der Aufgabe' }); tf.value = a.text;
-    d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Wortlaut ändern' }), tf, el('div', { cls: 'zeile ende' }, [
-      el('button', { cls: 'knopf klein', text: 'Speichern', onclick: function () { var v = tf.value.trim(); if (v && v !== a.text) { ereignis('text', { id: a.id, text: v }, a); toast('Gespeichert'); } } })])]));
+    d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Überschrift und Text ändern' }),
+      el('div', { cls: 'mut klein-text', text: 'Überschrift = fette Zeile in der Liste. Text = ganze Beschreibung beim Aufklappen. Wird sofort gespeichert, ohne Claude.' }),
+      kf, tf, el('div', { cls: 'zeile ende' }, [
+      el('button', { cls: 'knopf klein', text: 'Speichern', onclick: function () {
+        var v = tf.value.trim(), kv = kf.value.trim(), etwas = false;
+        if (v && v !== a.text) { ereignis('text', { id: a.id, text: v }, a); etwas = true; }
+        if (kv !== titelAlt && (kv || a.kurz)) { ereignis('kurz', { id: a.id, text: kv }, a); etwas = true; }
+        toast(etwas ? 'Gespeichert' : 'Nichts geändert');
+      } })])]));
     // Löschen (nicht bei Einkaufen/Bestellen)
     if (!a.typ) d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Löschen' }), el('div', { cls: 'zeile' }, [
       el('button', { cls: 'knopf klein loeschen-knopf', text: '🗑 Aufgabe löschen', onclick: function () { loeschen(a); } }),
@@ -1804,8 +1852,11 @@ html,body{max-width:100%;overflow-x:hidden}
           toast('Antwort gespeichert');
         } })])]));
     });
-    m.antworten.forEach(function (k) { box.append(el('div', { cls: 'kommentar-wartet', text: 'Deine Antwort (wartet auf Claude): ' + k.text })); });
-    m.diktate.forEach(function (k) { box.append(el('div', { cls: 'kommentar-wartet', text: 'Dein Text (wartet auf Claude): ' + (k.text.length > 140 ? k.text.slice(0, 140) + '…' : k.text) })); });
+    m.antworten.forEach(function (k) { box.append(wartetZeile('Deine Antwort', k, null)); });
+    m.diktate.forEach(function (k) { box.append(wartetZeile('Dein Text', k, function (t) {
+      var f = $('diktat'); z.entwurf = f.value ? f.value + '\n' + t : t; f.value = z.entwurf;
+      $('diktat-box').classList.remove('versteckt'); $('diktat-knopf').setAttribute('aria-expanded', 'true'); $('diktat-knopf').classList.add('aktiv');
+    })); });
     var zl = zuletztInfo();
     if (zl && zl.offen) {
       box.append(el('button', { id: 'zuletzt', cls: 'hinweis-box info klein-text zuletzt', 'aria-expanded': 'true', onclick: zuletztUmschalten },
