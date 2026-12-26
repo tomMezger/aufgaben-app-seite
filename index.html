@@ -312,7 +312,7 @@ html,body{max-width:100%;overflow-x:hidden}
   var ORTE = ['zuhause', 'arbeit', 'fitness'];
   var ORT_NAMEN = { zuhause: 'Zu Hause', arbeit: 'Arbeit', fitness: 'Fitnessstudio' };
   var MECHANISCH = ['haken', 'loeschen', 'unhaken', 'datum', 'schloss', 'prio', 'verschieben', 'neu', 'unterlage', 'unterlage_weg', 'wdh',
-    'geschenk', 'geschenk_weg', 'geschenk_name', 'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'einstellung', 'text', 'kurz'];
+    'geschenk', 'geschenk_weg', 'geschenk_name', 'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'artikel_weg', 'einstellung', 'text', 'kurz'];
   var KI_TYPEN = ['kommentar', 'diktat'];
   var STANDARD_EINSTELLUNGEN = { ladenhueterTage: 30, besuchEnde: '' };
 
@@ -713,6 +713,7 @@ html,body{max-width:100%;overflow-x:hidden}
         if (name) artikel.text = name;
         return true;
       }
+      case 'artikel_weg': // gelöscht, nicht gekauft
       case 'artikel_haken': {
         modell.artikel = modell.artikel.filter(function (x) { return x.id !== ev.id; });
         return true;
@@ -994,7 +995,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.19';
+  var VERSION = '1.20';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1651,10 +1652,19 @@ html,body{max-width:100%;overflow-x:hidden}
       } })])
     ]);
   }
+  // Löschen heisst: falsch eingetragen oder nicht mehr gewünscht. Zählt nicht als gekauft (Tom, 26.12.2026).
+  function artikelLoeschen(x) {
+    var e = ereignis('artikel_weg', { id: x.id });
+    toast('Gelöscht (zählt nicht als gekauft)', 'Rückgängig', function () {
+      if (!ausOutboxNehmen(e.cid)) ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: x.liste, text: x.text, shop: x.shop });
+      else { speichern(); zeichnen(); }
+    });
+  }
   function artikelUmbenennen(x) {
     var feld = el('input', { cls: 'feld', 'aria-label': 'Bezeichnung', value: x.text, maxlength: 200, enterkeyhint: 'done' });
     var ok = el('button', { cls: 'knopf haupt', text: 'Speichern', disabled: true, onclick: sichern });
-    var hg = blatt('Artikel umbenennen', [feld, el('div', { cls: 'zeile ende' }, [
+    var hg = blatt('Artikel bearbeiten', [feld, el('div', { cls: 'zeile ende' }, [
+      el('button', { cls: 'knopf loeschen-knopf', text: '🗑 Löschen', onclick: function () { hg.remove(); artikelLoeschen(x); } }),
       el('button', { cls: 'knopf', text: 'Abbrechen', onclick: function () { hg.remove(); } }), ok
     ])]);
     function sichern() {
@@ -1691,12 +1701,13 @@ html,body{max-width:100%;overflow-x:hidden}
               z.gekauft.shift(); speichern(); zeichnen();
             });
           } }, [el('span')]),
-          el('button', { cls: 'titel', 'aria-label': 'Umbenennen: ' + x.text, 'aria-haspopup': 'dialog',
+          el('button', { cls: 'titel', 'aria-label': 'Bearbeiten: ' + x.text, 'aria-haspopup': 'dialog',
             onclick: function () { artikelUmbenennen(x); } }, [el('span', { text: x.text })])
         ]));
       });
     });
     if (!art.length) box.append(el('div', { cls: 'mut klein-text', text: 'Noch leer.' }));
+    // Eingabe immer über den Einträgen (Tom, 26.12.2026)
     var feld = el('input', { cls: 'feld', placeholder: liste === 'einkauf' ? 'Artikel hinzufügen' : 'Was bestellen?', 'aria-label': 'Neuer Artikel', enterkeyhint: 'done', 'data-k': 'art-' + liste });
     var shop = liste === 'bestellung' ? el('input', { cls: 'feld', placeholder: 'Shop (optional)', 'aria-label': 'Shop' }) : null;
     function dazu() {
@@ -1705,7 +1716,7 @@ html,body{max-width:100%;overflow-x:hidden}
       feld.value = ''; if (shop) shop.value = '';
     }
     feld.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); dazu(); } });
-    box.append(el('div', { cls: 'zeile', style: 'margin-top:6px' }, [feld, shop, el('button', { cls: 'knopf klein', text: '＋', 'aria-label': 'Hinzufügen', onclick: dazu })]));
+    box.prepend(el('div', { cls: 'zeile', style: 'margin:6px 0' }, [feld, shop, el('button', { cls: 'knopf klein', text: '＋', 'aria-label': 'Hinzufügen', onclick: dazu })]));
     if (shop) feld.style.flex = '2', shop.style.flex = '1';
     else feld.style.flex = '1';
     return box;
@@ -2028,13 +2039,13 @@ html,body{max-width:100%;overflow-x:hidden}
         liste, el('button', { cls: 'knopf', text: 'Schliessen', onclick: function () { hg.remove(); } })
       ]);
     }
+    karte.append(eingabe());
     if (namen.length) karte.append(el('button', { cls: 'zuletzt-knopf', text: 'Namen bearbeiten', onclick: namenBearbeiten }));
     ideen.forEach(function (g) {
       karte.append(el('button', { cls: 'geschenk-zeile geschenk-eintrag', onclick: function () { eingabe(g); } }, [
         el('strong', { text: g.name }), el('span', { text: g.text }), el('span', { cls: 'mut', text: '✎' })
       ]));
     });
-    karte.append(eingabe());
     return karte;
   }
   function zeichneEinkauf(box, m) {
