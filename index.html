@@ -499,6 +499,35 @@ html,body{max-width:100%;overflow-x:hidden}
     return ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()] + ' ' + (heute && s.slice(0, 4) !== heute.slice(0, 4) ? chDatum(s) : kurzDatum(s));
   }
 
+  // ---------- Datum entfernen ----------
+  // Tom will kein Datum mehr (26.12.2026): auch eines aus dem Text gilt nicht mehr, die alte Angabe bleibt als Notiz stehen.
+  // Marke ohneDatum: Die KI setzt danach von sich aus kein Datum mehr. Die Aufgabe bleibt, wo Tom sie sieht.
+  var RE_OHNE = /^Datum von Tom entfernt \d\d\.\d\d\.\d{4}/;
+  function datumNotiz(a) {
+    var m = null;
+    (a.rest || []).forEach(function (s) { if (RE_OHNE.test(s)) m = /\(vorher: (.*)\)$/.exec(s) || m; });
+    return m ? m[1] : '';
+  }
+  function datumEntfernen(modell, a, tag, heute) {
+    var wo = anzeigeBlock(a, tag);
+    if (wo === 'heute' && a.block !== 'heute') { // nur wegen des Datums bei «Heute»: Platz festhalten
+      var folge = anzeige(kopie(modell), tag).bloecke.heute.map(function (x) { return x.id; });
+      wendeAn(modell, { typ: 'verschieben', id: a.id, block: 'heute', reihenfolge: folge, am: tag }, heute);
+    } else if (wo !== 'geplant') a.block = wo;
+    var alt = String(a.frist || '').trim();
+    var ohneApp = alt.replace(/^geplant für \d\d\.\d\d\.\d{4} \(App[^)]*\)(, )?/, '').trim();
+    a.rest = (a.rest || []).filter(function (s) { return !RE_OHNE.test(s); });
+    if (datenAusText(ohneApp, heute).length) {
+      a.rest.push('Datum von Tom entfernt ' + chDatum(tag) + ' (vorher: ' + saeubern(alt, 300) + ')');
+      ohneApp = '';
+    }
+    a.frist = ohneApp || 'ohne Datum';
+    a.datum = null; a.datumQuelle = '';
+    a.abschnittWunsch = /^ohne (Datum|Eile)$/.test(a.frist) ? 'ohne' : '';
+    delete a.app.hand; a.app.ohneDatum = 1; a.seit = heute;
+    return true;
+  }
+
   // ---------- Ereignisse anwenden ----------
   // gibt true zurück, wenn angewendet (oder schon angewendet), false wenn die Aufgabe fehlt
   function wendeAn(modell, ev, heute) {
@@ -524,7 +553,7 @@ html,body{max-width:100%;overflow-x:hidden}
             n.block = null; n.rang = null; n.schloss = false; n.prio = false;
             n.block = standardBlock(n, heute); n.rang = maxRang(modell, n.block, heute);
             if (n.datum) { n.frist = 'geplant für ' + chDatum(n.datum) + ' (App: wiederkehrend)'; n.abschnitt = 'mit'; }
-            n.rest = (n.rest || []).filter(function (s) { return !/^in der App abgehakt /.test(s); });
+            n.rest = (n.rest || []).filter(function (s) { return !/^in der App abgehakt /.test(s) && !RE_OHNE.test(s); });
             modell.aufgaben.push(n);
           }
         }
@@ -552,14 +581,18 @@ html,body{max-width:100%;overflow-x:hidden}
       }
       case 'datum': {
         if (!a) return false;
-        a.datum = ev.datum || null; a.datumQuelle = ev.datum ? 'meta' : '';
+        if (!ev.datum) return datumEntfernen(modell, a, ev.am || heute, heute);
+        var vorher = a.app.ohneDatum && ev.anlass === 'Rückgängig' ? datumNotiz(a) : '';
+        a.rest = (a.rest || []).filter(function (s) { return !RE_OHNE.test(s); });
+        delete a.app.ohneDatum;
+        if (vorher) { a.frist = vorher; a.datum = ev.datum; a.datumQuelle = 'meta'; a.abschnittWunsch = 'mit'; a.seit = heute; return true; }
+        a.datum = ev.datum; a.datumQuelle = 'meta';
         // frühere App-Planung entfernen, echte Fristen und Toms Text dahinter behalten
         var restFrist = String(a.frist || '').replace(/^geplant für \d\d\.\d\d\.\d{4} \(App[^)]*\)(, )?/, '').trim();
         if (/^ohne (Datum|Eile)$/.test(restFrist)) restFrist = '';
-        if (ev.datum) a.frist = 'geplant für ' + chDatum(ev.datum) + ' (App' + (ev.anlass ? ': ' + saeubern(ev.anlass, 30) : '') + ')'
+        a.frist = 'geplant für ' + chDatum(ev.datum) + ' (App' + (ev.anlass ? ': ' + saeubern(ev.anlass, 30) : '') + ')'
           + (restFrist ? ', ' + restFrist : '');
-        else a.frist = restFrist || 'ohne Datum';
-        a.abschnittWunsch = a.datum ? 'mit' : (restFrist ? '' : 'ohne');
+        a.abschnittWunsch = 'mit';
         if (ev.block && BLOECKE.indexOf(ev.block) >= 0 && ev.block !== a.block) {
           a.block = ev.block; a.rang = ev.block === 'heute' ? minRang(modell, ev.block, heute) : maxRang(modell, ev.block, heute);
         }
@@ -961,7 +994,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.18';
+  var VERSION = '1.19';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1316,6 +1349,11 @@ html,body{max-width:100%;overflow-x:hidden}
     ereignis('datum', { id: a.id, datum: datum, block: block, anlass: anlass }, a);
     toast(datum ? 'Datum: ' + K.chDatum(datum) + (datum > heute() && !a.schloss && !a.typ ? ', unten unter «Geplant»' : '') : 'Datum entfernt');
   }
+  function datumEntfernen(a) { // Aufgabe bleibt, wo sie ist
+    var alt = a.datum;
+    ereignis('datum', { id: a.id, datum: null }, a);
+    toast('Datum entfernt', 'Rückgängig', function () { ereignis('datum', { id: a.id, datum: alt, anlass: 'Rückgängig' }, a); });
+  }
   function schlossUmschalten(a) {
     var warGeplant = a._block === 'geplant';
     ereignis('schloss', { id: a.id, an: !a.schloss }, a);
@@ -1543,7 +1581,7 @@ html,body{max-width:100%;overflow-x:hidden}
     }
     if (a.datum) {
       var dran = a.datum <= K.plusTage(t, 1);
-      var text = a.datum < t ? 'überfällig ' + K.kurzDatum(a.datum) : a.datum === t ? 'heute' : a.datum === K.plusTage(t, 1) ? 'morgen' : K.kurzDatum(a.datum);
+      var text = a.datum < t ? (K.geplantTag(a) ? 'seit ' : 'überfällig ') + K.kurzDatum(a.datum) : a.datum === t ? 'heute' : a.datum === K.plusTage(t, 1) ? 'morgen' : K.kurzDatum(a.datum);
       var art = /^(bis|Frist)/i.test(a.frist) || /\bbis\b/.test(a.frist) ? 'bis ' : '';
       if (/geplant|Wunsch/.test(a.frist) && !art) text = '📅 ' + text; else text = (art ? '⏰ bis ' : '📅 ') + text.replace(/^bis /, '');
       return el('span', { cls: 'tag frist' + (dran ? ' dran' : ''), text: text });
@@ -1697,7 +1735,7 @@ html,body{max-width:100%;overflow-x:hidden}
       el('button', { cls: 'knopf klein', text: 'Nächste Woche', onclick: function () { datumSetzen(a, K.naechsterMontag(t), 'spaeter', 'Nächste Woche'); } })
     ]);
     if (es.besuchEnde && es.besuchEnde >= t) dz.append(el('button', { cls: 'knopf klein', text: 'Nach dem Besuch', onclick: function () { datumSetzen(a, K.plusTage(es.besuchEnde, 1), 'spaeter', 'Nach dem Besuch'); } }));
-    if (a.datum && a.datumQuelle === 'meta') dz.append(el('button', { cls: 'knopf klein', text: '✕ Datum', onclick: function () { datumSetzen(a, null, null, ''); } }));
+    if (a.datum) dz.prepend(el('button', { cls: 'knopf klein', text: '✕ Datum entfernen', onclick: function () { datumEntfernen(a); } }));
     d.append(el('div', { cls: 'abschnitt' }, [el('div', { cls: 'mut', text: 'Datum und Später' }), dz]));
     // Ordnen (bei «Geplant» bestimmt das Datum die Reihenfolge)
     var geplant = a._block === 'geplant';
