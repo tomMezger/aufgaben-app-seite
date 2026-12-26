@@ -178,11 +178,12 @@ a.knopf{text-decoration:none;color:inherit}
 html,body{max-width:100%;overflow-x:hidden}
 .wrap{min-width:0}
 .wrap>*{min-width:0;max-width:100%}
-/* Grosser Bildschirm (Tom, 26.12.2026): Inhalt mittig auf zwei Dritteln, Leiste und Plus-Knopf am selben Rand */
+/* Grosser Bildschirm (Tom, 26.12.2026): Inhalt mittig, gleich breit wie die Startseite (apps.css), Leiste und Plus-Knopf am selben Rand */
 @media(min-width:1080px){
-  .wrap,.blatt{max-width:66.67vw}
-  .tabs{padding-left:16.67vw;padding-right:16.67vw}
-  .fab{right:calc(16.67vw - 76px)}
+  :root{--mitte:min(max(60vw,720px),1440px);--seite:calc((100vw - var(--mitte))/2)}
+  .wrap,.blatt{max-width:var(--mitte)}
+  .tabs{padding-left:var(--seite);padding-right:var(--seite)}
+  .fab{right:calc(var(--seite) - 76px)}
 }
 .chips{width:100%}
 .stapel{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -1035,7 +1036,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.22';
+  var VERSION = '1.23';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
