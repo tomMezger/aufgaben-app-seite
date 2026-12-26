@@ -127,6 +127,10 @@ textarea.feld{min-height:70px;resize:vertical}
 .geschenk-wahl:focus-within{outline:2px solid var(--accent);border-radius:8px}
 .geschenk-eintrag{background:none;border:0;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;min-height:44px;padding:7px}
 .geschenk-eintrag strong{color:var(--accent)}
+.person-zeile{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.person-zeile select.feld{flex:1;min-width:0}
+.prio-fahne{flex:none;width:44px;height:44px;background:none;border:0;color:var(--mut);font-size:20px}
+.shop-kopf.zuerst{color:var(--star)}
 .artikel-liste{margin:0 12px 10px;display:flex;flex-direction:column;gap:2px}
 .artikel{display:flex;align-items:center;gap:2px;min-height:44px}
 .artikel .haken{width:44px;height:44px}
@@ -299,7 +303,8 @@ html,body{max-width:100%;overflow-x:hidden}
  * Modell = { aufgaben: [Aufgabe], artikel: [Artikel], einstellungen: {...} }
  * Aufgabe = { id, offen, text, frist, rest:[], datum, datumQuelle, block, rang, ort:[], kat, schloss, wdh,
  *             seit, labels:[], frage, grund, hinweis, neu, typ, erledigtAm, abschnitt, links:[{titel,url}], app }
- * Artikel  = { id, liste: 'einkauf'|'bestellung', text, shop }
+ * Artikel  = { id, liste: 'einkauf'|'bestellung', text, shop, prio? }
+ * modell.geburtstage = [{ name, tag: 'MM-TT' }] (Personen der Geschenkideen)
  *
  * Ereignisse (aus der App) sind idempotent: zweimal anwenden ergibt dasselbe wie einmal.
  */
@@ -314,7 +319,7 @@ html,body{max-width:100%;overflow-x:hidden}
   var ORTE = ['zuhause', 'arbeit', 'fitness'];
   var ORT_NAMEN = { zuhause: 'Zu Hause', arbeit: 'Arbeit', fitness: 'Fitnessstudio' };
   var MECHANISCH = ['haken', 'loeschen', 'unhaken', 'datum', 'schloss', 'prio', 'verschieben', 'neu', 'unterlage', 'unterlage_weg', 'wdh',
-    'geschenk', 'geschenk_weg', 'geschenk_name', 'artikel_neu', 'artikel_umbenennen', 'artikel_haken', 'artikel_weg', 'einstellung', 'text', 'kurz'];
+    'geschenk', 'geschenk_weg', 'geschenk_name', 'geschenk_tag', 'artikel_neu', 'artikel_prio', 'artikel_umbenennen', 'artikel_haken', 'artikel_weg', 'einstellung', 'text', 'kurz'];
   var KI_TYPEN = ['kommentar', 'diktat'];
   var STANDARD_EINSTELLUNGEN = { ladenhueterTage: 30, besuchEnde: '' };
 
@@ -339,6 +344,17 @@ html,body{max-width:100%;overflow-x:hidden}
     var x = ausIso(a), y = ausIso(b);
     if (!x || !y) return 0;
     return Math.round((y - x) / 86400000);
+  }
+  // Geburtstage ohne Jahr: 'MM-TT'
+  function gibtEs(s) { return iso(ausIso(s)) === s; }
+  function geburtstagGueltig(t) { return /^\d{2}-\d{2}$/.test(String(t || '')) && gibtEs('2028-' + t); } // 2028: 29.02. erlaubt
+  function tageBisGeburtstag(t, heute) {
+    if (!geburtstagGueltig(t)) return null;
+    for (var j = +heute.slice(0, 4), i = 0; i < 2; i++, j++) {
+      var s = j + '-' + (t === '02-29' && !gibtEs(j + '-' + t) ? '02-28' : t);
+      if (s >= heute) return tageZwischen(heute, s);
+    }
+    return null;
   }
   function chDatum(s) { var d = ausIso(s); return d ? zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() : ''; }
   function kurzDatum(s) { var d = ausIso(s); return d ? zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' : ''; }
@@ -676,18 +692,32 @@ html,body{max-width:100%;overflow-x:hidden}
       }
       case 'geschenk':
       case 'geschenk_weg':
-      case 'geschenk_name': {
+      case 'geschenk_name':
+      case 'geschenk_tag': {
         var ideen = modell.geschenke || (modell.geschenke = []);
+        var tage = modell.geburtstage || (modell.geburtstage = []);
         if (ev.typ === 'geschenk_weg') {
           modell.geschenke = ideen.filter(function (g) { return g.id !== ev.id; });
           return true;
         }
         var person = saeubern(ev.name, 80).normalize('NFC');
         if (!person) return true;
-        var bekannt = ideen.find(function (g) { return g.name.toLowerCase() === person.toLowerCase(); });
+        var bekannt = ideen.concat(tage).find(function (g) { return g.name.toLowerCase() === person.toLowerCase(); });
+        if (ev.typ === 'geschenk_tag') { // leerer Wert entfernt den Geburtstag
+          var wer = bekannt ? bekannt.name : person;
+          modell.geburtstage = tage.filter(function (g) { return g.name !== wer; });
+          if (geburtstagGueltig(ev.wert)) modell.geburtstage.push({ name: wer, tag: ev.wert });
+          return true;
+        }
         if (ev.typ === 'geschenk_name') {
+          var ziel = bekannt && bekannt.name !== ev.text ? bekannt.name : person;
+          var alterTag = tage.find(function (g) { return g.name === ev.text; });
+          if (alterTag) { // beim Zusammenführen gilt der Geburtstag der Zielperson
+            if (ziel !== ev.text && tage.some(function (g) { return g.name === ziel; })) modell.geburtstage = tage.filter(function (g) { return g !== alterTag; });
+            else alterTag.name = ziel;
+          }
           ideen.forEach(function (g) {
-            if (g.name === ev.text) g.name = bekannt && bekannt.name !== ev.text ? bekannt.name : person;
+            if (g.name === ev.text) g.name = ziel;
           });
           return true;
         }
@@ -704,8 +734,15 @@ html,body{max-width:100%;overflow-x:hidden}
         var tx = artikelName(ev.text); if (!tx) return true;
         var lst = ev.liste === 'bestellung' ? 'bestellung' : 'einkauf';
         modell.artikel.push({ id: ev.neueId || neueId(), liste: lst, text: tx, shop: saeubern(ev.shop || '', 40) });
+        if (ev.an) modell.artikel[modell.artikel.length - 1].prio = true;
         var s = sammelAufgabe(modell, lst === 'einkauf' ? 'einkauf' : 'bestellen', heute, ev.sammelId);
         s.seit = heute;
+        return true;
+      }
+      case 'artikel_prio': {
+        var wichtig = findeArtikel(modell, ev.id);
+        if (!wichtig) return false;
+        if (ev.an) wichtig.prio = true; else delete wichtig.prio;
         return true;
       }
       case 'artikel_umbenennen': {
@@ -818,6 +855,7 @@ html,body{max-width:100%;overflow-x:hidden}
     iso: iso, ausIso: ausIso, plusTage: plusTage, plusMonate: plusMonate, tageZwischen: tageZwischen, chDatum: chDatum,
     kurzDatum: kurzDatum, datenAusText: datenAusText, naechsterMontag: naechsterMontag,
     wdhLesen: wdhLesen, wdhText: wdhText, naechstesDatum: naechstesDatum,
+    geburtstagGueltig: geburtstagGueltig, tageBisGeburtstag: tageBisGeburtstag,
     neueId: neueId, finde: finde, findeArtikel: findeArtikel, artikelName: artikelName, saeubern: saeubern, sichereUrl: sichereUrl,
     leereAufgabe: leereAufgabe, kopie: kopie, blockVon: blockVon, standardBlock: standardBlock, maxRang: maxRang,
     minRang: minRang, wendeAn: wendeAn, kiOffen: kiOffen, stapelBereinigen: stapelBereinigen, istLadenhueter: istLadenhueter, ansicht: ansicht
@@ -997,7 +1035,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.21';
+  var VERSION = '1.22';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1104,7 +1142,7 @@ html,body{max-width:100%;overflow-x:hidden}
   }
   function modell() {
     var a = z.abzug || { aufgaben: [], artikel: [], einstellungen: K.STANDARD_EINSTELLUNGEN };
-    var m = { geschenke: K.kopie(a.geschenke || []), aufgaben: K.kopie(a.aufgaben || []), artikel: K.kopie(a.artikel || []), einstellungen: K.kopie(a.einstellungen || K.STANDARD_EINSTELLUNGEN) };
+    var m = { geschenke: K.kopie(a.geschenke || []), geburtstage: K.kopie(a.geburtstage || []), aufgaben: K.kopie(a.aufgaben || []), artikel: K.kopie(a.artikel || []), einstellungen: K.kopie(a.einstellungen || K.STANDARD_EINSTELLUNGEN) };
     var evs = offeneEvents();
     var eb = erledigtBis();
     var mech = K.stapelBereinigen(evs.filter(function (e) { return K.MECHANISCH.indexOf(e.typ) >= 0 && !(e.seq && e.seq <= eb); }));
@@ -1678,7 +1716,7 @@ html,body{max-width:100%;overflow-x:hidden}
   function artikelLoeschen(x) {
     var e = ereignis('artikel_weg', { id: x.id });
     toast('Gelöscht (zählt nicht als gekauft)', 'Rückgängig', function () {
-      if (!ausOutboxNehmen(e.cid)) ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: x.liste, text: x.text, shop: x.shop });
+      if (!ausOutboxNehmen(e.cid)) ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: x.liste, text: x.text, shop: x.shop, an: !!x.prio });
       else { speichern(); zeichnen(); }
     });
   }
@@ -1708,22 +1746,26 @@ html,body{max-width:100%;overflow-x:hidden}
     var box = el('div', { cls: 'artikel-liste' });
     var art = m.artikel.filter(function (x) { return x.liste === liste; });
     var gruppen = {};
-    art.forEach(function (x) { var s = liste === 'bestellung' ? (x.shop || '') : ''; (gruppen[s] = gruppen[s] || []).push(x); });
-    Object.keys(gruppen).sort(function (x, y) { return (x === '') - (y === '') || x.localeCompare(y, 'de'); }).forEach(function (s) {
-      if (liste === 'bestellung') box.append(el('div', { cls: 'shop-kopf', text: s || 'Ohne Shop' }));
+    // Priorisiertes steht zuoberst in einer eigenen Gruppe, der Shop dann beim Artikel (Tom, 26.12.2026)
+    var ZUERST = '\u0000';
+    art.forEach(function (x) { var s = liste !== 'bestellung' ? '' : x.prio ? ZUERST : (x.shop || ''); (gruppen[s] = gruppen[s] || []).push(x); });
+    Object.keys(gruppen).sort(function (x, y) { return (y === ZUERST) - (x === ZUERST) || (x === '') - (y === '') || x.localeCompare(y, 'de'); }).forEach(function (s) {
+      if (liste === 'bestellung') box.append(el('div', { cls: 'shop-kopf' + (s === ZUERST ? ' zuerst' : ''), text: s === ZUERST ? '🚩 Zuerst' : s || 'Ohne Shop' }));
       gruppen[s].forEach(function (x) {
         box.append(el('div', { cls: 'artikel' }, [
           el('button', { cls: 'haken', 'aria-label': 'Gekauft: ' + x.text, onclick: function () {
             zeigeHaken(this.closest('.artikel'));
             var e = ereignis('artikel_haken', { id: x.id });
-            z.gekauft.unshift({ text: x.text, liste: liste, shop: x.shop, am: Date.now() }); speichern();
+            z.gekauft.unshift({ text: x.text, liste: liste, shop: x.shop, prio: !!x.prio, am: Date.now() }); speichern();
             toast('Abgehakt: ' + x.text, 'Rückgängig', function () {
-              if (!ausOutboxNehmen(e.cid)) ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: liste, text: x.text, shop: x.shop });
+              if (!ausOutboxNehmen(e.cid)) ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: liste, text: x.text, shop: x.shop, an: !!x.prio });
               z.gekauft.shift(); speichern(); zeichnen();
             });
           } }, [el('span')]),
           el('button', { cls: 'titel', 'aria-label': 'Bearbeiten: ' + x.text, 'aria-haspopup': 'dialog',
-            onclick: function () { artikelUmbenennen(x); } }, [el('span', { text: x.text })])
+            onclick: function () { artikelUmbenennen(x); } }, [el('span', { text: x.text + (s === ZUERST && x.shop ? ' · ' + x.shop : '') })]),
+          liste === 'bestellung' ? el('button', { cls: 'prio-fahne' + (x.prio ? ' an' : ''), text: x.prio ? '🚩' : '⚐', 'aria-pressed': String(!!x.prio),
+            'aria-label': (x.prio ? 'Nicht mehr zuerst: ' : 'Zuerst bestellen: ') + x.text, onclick: function () { ereignis('artikel_prio', { id: x.id, an: !x.prio }); } }) : null
         ]));
       });
     });
@@ -1987,11 +2029,22 @@ html,body{max-width:100%;overflow-x:hidden}
   }
   var entwurfGeschenk = { name: '', text: '' };
 
+  var MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   function geschenkListe(m) {
+    var tage = {};
+    (m.geburtstage || []).forEach(function (g) { tage[g.name] = g.tag; });
+    function bis(name) { return K.tageBisGeburtstag(tage[name], heute()); }
+    function nachName(a, b) { return a.localeCompare(b, 'de-CH', { sensitivity: 'accent' }); }
+    // Wer als Nächstes Geburtstag hat, steht zuoberst; ohne Geburtstag am Schluss nach Name
     var ideen = (m.geschenke || []).slice().sort(function (a, b) {
-      return a.name.localeCompare(b.name, 'de-CH', { sensitivity: 'accent' });
+      var x = bis(a.name), y = bis(b.name);
+      return (x === null) - (y === null) || x - y || nachName(a.name, b.name);
     });
-    var namen = Array.from(new Set(ideen.map(function (g) { return g.name; })));
+    var namen = Array.from(new Set(ideen.map(function (g) { return g.name; }).concat(Object.keys(tage)))).sort(nachName);
+    function tagText(name) {
+      var n = bis(name); if (n === null) return '';
+      return +tage[name].slice(3) + '. ' + MONATE[+tage[name].slice(0, 2) - 1] + ', ' + (n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in\u00a0' + n + '\u00a0Tagen');
+    }
     var karte = el('div', { cls: 'karte geschenke' });
     function eingabe(g) {
       var daten = g || entwurfGeschenk;
@@ -2036,13 +2089,28 @@ html,body{max-width:100%;overflow-x:hidden}
         el('button', { cls: 'knopf klein haupt', text: 'Speichern', onclick: speichernIdee })
       ])]);
     }
+    function auswahl(leer, name, werte, gewaehlt) {
+      var s = el('select', { cls: 'feld', 'aria-label': name }, [el('option', { value: '', text: leer })]);
+      werte.forEach(function (w, i) { s.append(el('option', { value: ('0' + (i + 1)).slice(-2), text: w })); });
+      s.value = gewaehlt || '';
+      return s;
+    }
     function namenBearbeiten() {
       var liste = el('div', { cls: 'stapel' });
       namen.forEach(function (alt) {
         var feld = el('input', { cls: 'feld', style: 'flex:1;min-width:0', value: alt, maxlength: 80, 'aria-label': alt });
+        var tag = auswahl('Tag', 'Geburtstag von ' + alt + ', Tag', Array.from({ length: 31 }, function (_, i) { return i + 1 + '.'; }), (tage[alt] || '').slice(3));
+        var monat = auswahl('Monat', 'Geburtstag von ' + alt + ', Monat', MONATE, (tage[alt] || '').slice(0, 2));
         function umbenennen() {
           var neu = K.saeubern(feld.value, 80).normalize('NFC');
           if (!neu) return feld.focus();
+          var wert = tag.value && monat.value ? monat.value + '-' + tag.value : '';
+          if (!!tag.value !== !!monat.value || (wert && !K.geburtstagGueltig(wert))) return toast('Bitte einen gültigen Tag und Monat wählen');
+          if (wert !== (tage[alt] || '')) {
+            ereignis('geschenk_tag', { name: alt, wert: wert });
+            if (wert) tage[alt] = wert; else delete tage[alt];
+          }
+          if (neu === alt) return toast('Gespeichert');
           function anwenden() {
             hg.remove();
             if (entwurfGeschenk.name === alt) entwurfGeschenk.name = neu;
@@ -2053,18 +2121,21 @@ html,body{max-width:100%;overflow-x:hidden}
           } else anwenden();
         }
         feld.onkeydown = function (e) { if (e.key === 'Enter') umbenennen(); };
-        liste.append(el('div', { cls: 'zeile' }, [feld, el('button', { cls: 'knopf klein', text: 'Speichern', onclick: umbenennen })]));
+        liste.append(el('div', { cls: 'person-zeile' }, [
+          el('div', { cls: 'zeile' }, [feld, el('button', { cls: 'knopf klein', text: 'Speichern', 'aria-label': 'Speichern: ' + alt, onclick: umbenennen })]),
+          el('div', { cls: 'zeile' }, [el('span', { cls: 'mut klein-text', text: '🎂' }), tag, monat])
+        ]));
       });
-      var hg = blatt('Namen bearbeiten', [
-        el('div', { cls: 'mut klein-text', text: 'Änderungen gelten für alle Ideen der Person. Namen ohne Ideen verschwinden aus der Auswahl.' }),
+      var hg = blatt('Namen und Geburtstage', [
+        el('div', { cls: 'mut klein-text', text: 'Gilt für alle Ideen der Person. Namen ohne Idee und ohne Geburtstag verschwinden aus der Auswahl.' }),
         liste, el('button', { cls: 'knopf', text: 'Schliessen', onclick: function () { hg.remove(); } })
       ]);
     }
     karte.append(eingabe());
-    if (namen.length) karte.append(el('button', { cls: 'zuletzt-knopf', text: 'Namen bearbeiten', onclick: namenBearbeiten }));
+    if (namen.length) karte.append(el('button', { cls: 'zuletzt-knopf', text: 'Namen und Geburtstage', onclick: namenBearbeiten }));
     ideen.forEach(function (g) {
       karte.append(el('button', { cls: 'geschenk-zeile geschenk-eintrag', onclick: function () { eingabe(g); } }, [
-        el('strong', { text: g.name }), el('span', { text: g.text }), el('span', { cls: 'mut', text: '✎' })
+        el('div', {}, [el('strong', { text: g.name }), tagText(g.name) ? el('div', { cls: 'mut klein-text', text: '🎂 ' + tagText(g.name) }) : null]), el('span', { text: g.text }), el('span', { cls: 'mut', text: '✎' })
       ]));
     });
     return karte;
@@ -2081,7 +2152,7 @@ html,body{max-width:100%;overflow-x:hidden}
       var k = el('div', { cls: 'karte', style: 'padding:0' });
       z.gekauft.slice(0, 10).forEach(function (g, i) {
         k.append(el('div', { cls: 'erledigt-zeile' }, [el('div', { cls: 't', text: g.text }),
-          el('button', { cls: 'knopf klein', text: 'Zurück', onclick: function () { ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: g.liste, text: g.text, shop: g.shop }); z.gekauft.splice(i, 1); speichern(); zeichnen(); } })]));
+          el('button', { cls: 'knopf klein', text: 'Zurück', onclick: function () { ereignis('artikel_neu', { neueId: K.neueId(), sammelId: K.neueId(), liste: g.liste, text: g.text, shop: g.shop, an: !!g.prio }); z.gekauft.splice(i, 1); speichern(); zeichnen(); } })]));
       });
       box.append(k);
     }
