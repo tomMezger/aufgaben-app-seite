@@ -146,6 +146,8 @@ textarea.feld{min-height:70px;resize:vertical}
 .blatt-hg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
 .blatt{background:var(--surface);border-radius:18px 18px 0 0;width:100%;max-width:720px;max-height:92vh;max-height:calc(100% - env(safe-area-inset-top,0px) - 16px);overflow:auto;padding:16px 14px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line)}
 .blatt h3{margin:0;font-size:18px}
+.blatt-hg.oben{align-items:flex-start;padding:calc(max(var(--oben,0px),env(safe-area-inset-top,0px)) + 8px) 8px calc(var(--unten,0px) + 8px)}
+.blatt-hg.oben .blatt{border-radius:18px;max-height:100%;padding-bottom:16px}
 .kalender{display:flex;flex-direction:column;gap:8px}
 .kal-kopf{display:flex;align-items:center;justify-content:space-between}
 .kal-kopf b{font-size:16px}
@@ -995,7 +997,7 @@ html,body{max-width:100%;overflow-x:hidden}
   'use strict';
   var K = window.Kern;
   var SPEICHER = 'aufgaben-app-v1';
-  var VERSION = '1.20';
+  var VERSION = '1.21';
   var z = {
     abzug: null, events: [], status: null, briefing: null, outbox: [], tab: 'liste', filter: 'alle',
     offen: {}, entwuerfe: {}, entwurf: '', gekauft: [], letzteLadung: 0, offline: false, sendet: false, laedt: false,
@@ -1452,10 +1454,30 @@ html,body{max-width:100%;overflow-x:hidden}
     return box;
   }
   function blatt(titel, inhalt) {
-    var hg = el('div', { cls: 'blatt-hg', onclick: function (e) { if (e.target === hg) hg.remove(); } });
+    // Schliessen nur, wenn schon das Drücken auf dem Hintergrund begann (das Blatt kann beim Antippen eines Felds nach oben rücken)
+    var gedrueckt = null;
+    var hg = el('div', { cls: 'blatt-hg', onclick: function (e) { if (e.target === hg && gedrueckt === hg) hg.remove(); } });
+    hg.addEventListener('pointerdown', function (e) { gedrueckt = e.target; });
     var b = el('div', { cls: 'blatt', role: 'dialog', 'aria-label': titel }, [el('h3', { text: titel })].concat(inhalt));
     hg.append(b); document.body.append(hg);
+    if (TOUCH) tastaturPlatz(hg);
     return hg;
+  }
+  // Am Handy deckt die Tastatur unten alles zu. Sobald ein Feld im Blatt den Fokus hat, steht das Blatt darum oben
+  // im sichtbaren Bereich und bleibt dort bis zum Schliessen, damit beim Tippen auf einen Knopf nichts springt.
+  var TOUCH = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  function tastaturPlatz(hg) {
+    var vv = window.visualViewport;
+    function platz() {
+      if (!hg.isConnected) { if (vv) { vv.removeEventListener('resize', platz); vv.removeEventListener('scroll', platz); } return; }
+      hg.style.setProperty('--oben', (vv ? Math.max(0, vv.offsetTop) : 0) + 'px');
+      hg.style.setProperty('--unten', (vv ? Math.max(0, hg.clientHeight - vv.offsetTop - vv.height) : 0) + 'px');
+    }
+    hg.addEventListener('focusin', function (e) {
+      if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || hg.classList.contains('oben')) return;
+      hg.classList.add('oben'); platz();
+      if (vv) { vv.addEventListener('resize', platz); vv.addEventListener('scroll', platz); }
+    });
   }
   // Kleiner ⓘ-Knopf: erklärt eine Einstellung oder einen Knopf in einem Blatt (13.12.2026, Toms Wunsch)
   function infoKnopf(titel, text) {
@@ -1680,8 +1702,7 @@ html,body{max-width:100%;overflow-x:hidden}
       if (e.key === 'Escape') hg.remove();
       if (e.target === feld && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sichern(); }
     };
-    feld.focus();
-    feld.select();
+    if (!TOUCH) { feld.focus(); feld.select(); } // am Handy erst beim Antippen, sonst verdeckt die Tastatur «Löschen»
   }
   function artikelListe(m, liste) {
     var box = el('div', { cls: 'artikel-liste' });
